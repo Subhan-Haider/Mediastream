@@ -91,7 +91,7 @@ Mediastream integrates 52 specialized streaming providers organized across 6 clu
 
 1. **Clone or open the repository:**
    ```bash
-   cd c:/Users/setup/Videos/Website/movie
+   cd c:/Users/your-path
    ```
 
 2. **Install dependencies:**
