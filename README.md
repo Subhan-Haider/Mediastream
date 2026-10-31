@@ -143,7 +143,7 @@ npm run preview
 ## 📁 Project Architecture
 
 ```
-movie/
+Mediastream/
 ├── public/
 │   ├── favicon.svg          # Mediastream Cinema Vector Favicon
 │   ├── favicon.ico          # 32x32 multi-resolution fallback ICO
