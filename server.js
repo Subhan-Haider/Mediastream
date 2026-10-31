@@ -1871,7 +1871,7 @@ app.all(['/api/crew/generate/:id', '/api/person/generate/:id'], async (req, res)
       timeoutId,
     });
 
-    console.log(`[TempProfile] ⚡ Generated temporary profile for ID: ${personId} (${person.name}) - TTL: 10m`);
+    console.log(`[TempProfile]  Generated temporary profile for ID: ${personId} (${person.name}) - TTL: 10m`);
 
     res.json({
       success: true,

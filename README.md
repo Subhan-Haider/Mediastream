@@ -25,7 +25,7 @@
 
 ## ✨ Key Features
 
-### ⚡ 52 Redundant Streaming Servers
+###  52 Redundant Streaming Servers
 - **Multi-Server Switching**: Instantly switch between 52 global streaming mirrors if a source is buffered or blocked in your region.
 - **Real-Time Latency Benchmark**: Pings server endpoints concurrently to recommend the lowest latency and highest stability source.
 - **Failover & Auto-Recovery**: If a stream reports media unavailable, Mediastream automatically detects alternatives.
@@ -41,7 +41,7 @@
 - **Floating Controls**: Accessible exit fullscreen button, theater mode, and bookmark triggers.
 - **Resume Playback**: Remembers playback progress and exact timestamps via `localStorage`.
 
-### ⚡ Blazing Fast Cast & Crew Dossiers (~300ms)
+###  Blazing Fast Cast & Crew Dossiers (~300ms)
 - Concurrent racing engine querying TMDB endpoints directly alongside local proxy failovers.
 - Delivers filmographies, directing credits, external social IDs, and biographical data in under 300ms.
 

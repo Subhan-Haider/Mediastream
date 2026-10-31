@@ -266,15 +266,15 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
               >
                 {seasonsData.length > 0
                   ? seasonsData.map((s) => (
-                      <option key={s.seasonNumber} value={s.seasonNumber}>
-                        {s.name} ({s.episodeCount} eps)
-                      </option>
-                    ))
+                    <option key={s.seasonNumber} value={s.seasonNumber}>
+                      {s.name} ({s.episodeCount} eps)
+                    </option>
+                  ))
                   : Array.from({ length: 10 }, (_, i) => (
-                      <option key={i + 1} value={i + 1}>
-                        Season {i + 1}
-                      </option>
-                    ))}
+                    <option key={i + 1} value={i + 1}>
+                      Season {i + 1}
+                    </option>
+                  ))}
               </select>
 
               <select
@@ -339,7 +339,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
         {/* 14-Server Selector Bar */}
         <div className="server-selector-section">
           <div className="server-section-header">
-            <span className="server-title-text">⚡ 14 Streaming Servers (Click to Switch)</span>
+            <span className="server-title-text"> 14 Streaming Servers (Click to Switch)</span>
             <button
               type="button"
               className="btn-test-speed"

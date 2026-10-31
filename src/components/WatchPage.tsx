@@ -291,7 +291,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const [isCssFullscreen, setIsCssFullscreen] = useState<boolean>(false);
   const failoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const serverSearchGenerationRef = useRef(0);
-  
+
   const serverRibbonRef = useDraggableScroll<HTMLDivElement>();
   const seasonPillsRef = useDraggableScroll<HTMLDivElement>();
 
@@ -312,13 +312,13 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     return () => window.removeEventListener('blur', handleWindowBlur);
   }, [adShieldEnabled]);
 
-  // ⚡ Fast Background Working Server Race (<350ms): connects & plays immediately on first working server
+  //  Fast Background Working Server Race (<350ms): connects & plays immediately on first working server
   const fastAutoConnectWorkingServer = async (targetImdbId?: string | null, quiet = false, targetSeason = currentSeason, targetEpisode = currentEpisode, forceRefresh = false, forceSelect = false) => {
     const requestId = ++serverSearchGenerationRef.current;
     const serverAtSearchStart = activeServerKeyRef.current;
     setIsAutoSearching(true);
     setMediaUnavailable(false);
-    if (!quiet) showToast('⚡ Scanning streams for fastest working server…', 'info');
+    if (!quiet) showToast(' Scanning streams for fastest working server…', 'info');
 
     const type = item.mediaType || 'movie';
     const effectiveImdbId = targetImdbId !== undefined ? targetImdbId : imdbId;
@@ -360,7 +360,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
             key: fastData.key,
           });
           if (!quiet) {
-            showToast(`⚡ Auto-Connected to ${fastData.name} (${fastData.latency}ms)`, 'success');
+            showToast(` Auto-Connected to ${fastData.name} (${fastData.latency}ms)`, 'success');
           }
         }
       }
@@ -414,7 +414,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 setUnreleasedTrailerUrl(`https://www.youtube-nocookie.com/embed/${tVid.key}?autoplay=1&rel=0`);
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
         setMediaUnavailable(false);
         setServerPings({});
@@ -451,7 +451,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
             latency: data.bestLatency,
             key: data.recommendedServerKey,
           });
-          if (!quiet) showToast(`⚡ Auto-Playing on ${data.recommendedServerName} (${data.bestLatency}ms)`, 'success');
+          if (!quiet) showToast(` Auto-Playing on ${data.recommendedServerName} (${data.bestLatency}ms)`, 'success');
         } else {
           setAutoSelectedInfo(null);
           const activeProbe = data.servers.find((server: any) => server.key === activeServerKeyRef.current);
@@ -516,7 +516,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 setUnreleasedTrailerUrl(`https://www.youtube-nocookie.com/embed/${tVid.key}?autoplay=1&rel=0`);
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
 
         const unreleasedStatuses = ['Post Production', 'In Production', 'Planned', 'Rumored', 'Upcoming'];
@@ -609,7 +609,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
         const nextVerified = verifiedWorkingServers.find(k => !failedServers.has(k));
         const nextKey = nextVerified || availableProviders[0].key;
         const nextProvider = SERVER_PROVIDERS.find(p => p.key === nextKey);
-        
+
         showToast(`⚠️ Stream failed. Auto-switching to: ${nextProvider?.name || nextKey}`, 'warning');
         selectServer(nextKey, true);
         setMediaUnavailable(false);
@@ -689,7 +689,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     while (failedServers.has(SERVER_PROVIDERS[nextIndex].key) && nextIndex !== currentIndex) {
       nextIndex = (nextIndex + 1) % SERVER_PROVIDERS.length;
     }
-    
+
     const nextProvider = SERVER_PROVIDERS[nextIndex];
     selectServer(nextProvider.key, true);
     showToast(`Switched to server: ${nextProvider.name}`, 'info');
@@ -833,7 +833,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
         } else if (doc.msExitFullscreen) {
           doc.msExitFullscreen();
         }
-      } catch (_) {}
+      } catch (_) { }
       setIsCssFullscreen(false);
       setIsFullscreen(false);
     } else {
@@ -1240,12 +1240,12 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 <Loader2 size={40} className="spin-icon" color="#2563eb" />
                 <span>
                   {isAutoSearching
-                    ? '⚡ Auto-Selecting Best Working Server…'
+                    ? ' Auto-Selecting Best Working Server…'
                     : `Connecting to ${SERVER_PROVIDERS.find((p) => p.key === activeServerKey)?.name || 'Stream Server'}…`}
                 </span>
                 {autoSelectedInfo?.key === activeServerKey && (
                   <span style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '4px' }}>
-                    ⚡ Verified Live Server • {autoSelectedInfo.latency}ms Latency
+                    Verified Live Server • {autoSelectedInfo.latency}ms Latency
                   </span>
                 )}
               </div>
@@ -1452,11 +1452,10 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                   <span>{provider.name}</span>
                   {ping && (
                     <span
-                      className={`wp-server-ping ${
-                        ping.working === false
+                      className={`wp-server-ping ${ping.working === false
                           ? 'wp-server-ping--offline'
                           : `wp-server-ping--${ping.status}`
-                      }`}
+                        }`}
                     >
                       {ping.working === false ? 'Offline' : `${ping.latency}ms`}
                     </span>

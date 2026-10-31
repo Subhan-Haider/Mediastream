@@ -470,7 +470,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                         </div>
                       )}
                       <div className="wp-cast-generate-badge">
-                        <span>⚡ Socials</span>
+                        <span> Socials</span>
                       </div>
                     </div>
                     <h5 className="wp-cast-name" title={member.name}>{member.name}</h5>
@@ -506,7 +506,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                         </div>
                       )}
                       <div className="wp-cast-generate-badge wp-crew-generate-badge">
-                        <span>⚡ Socials</span>
+                        <span> Socials</span>
                       </div>
                     </div>
                     <h5 className="wp-cast-name" title={member.name}>{member.name}</h5>
