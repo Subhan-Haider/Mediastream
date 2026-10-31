@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Mediastream Logo](public/logo.svg)
+<img src="public/logo-badge-256.png" alt="Mediastream Logo" width="130" />
 
 ### High-Performance Movie & TV Series Streaming Platform with 52 Redundant Server Providers, Real-Time Latency Benchmarking, and Built-In Ad Shield.
 
