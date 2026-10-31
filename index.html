@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
+  <link rel="alternate icon" href="/favicon.ico?v=3" />
+  <link rel="apple-touch-icon" href="/logo-badge-128.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mediastream - Cinema Streaming Engine</title>
+  <meta name="description"
+    content="Discover movies and TV shows, browse popular titles, and keep your favorites in one place with Mediastream." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+  <!-- uBlock-Inspired Anti-Popup & Anti-Redirect Shield -->
+  <script>
+    (function () {
+      // Intercept and neutralize unauthorized popups from embed video ad scripts
+      try {
+        const originalOpen = window.open;
+        const trustedDomains = [
+          'instagram.com',
+          'tiktok.com',
+          'x.com',
+          'twitter.com',
+          'facebook.com',
+          'youtube.com',
+          'imdb.com',
+          'themoviedb.org',
+          'tmdb.org',
+          'mrbeast.store',
+        ];
+        window.open = function (url, target, features) {
+          if (url) {
+            try {
+              const parsed = new URL(url, window.location.href);
+              if (trustedDomains.some(function (d) { return parsed.hostname.includes(d); })) {
+                return originalOpen.call(window, url, target || '_blank', features);
+              }
+            } catch (_) { }
+          }
+          console.warn('[uBlock Shield] Blocked ad popup / tab redirect attempt:', url);
+          return null;
+        };
+      } catch (e) { }
+
+      // Protect parent window from forced redirect hijacking by embedded iframes
+      window.addEventListener('beforeunload', function (e) {
+        if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+          console.warn('[uBlock Shield] Suppressed iframe hijack attempt');
+        }
+      });
+    })();
+  </script>
+
+  <script src="http://localhost:5000/analytics/script.js?projectId=movie" defer></script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

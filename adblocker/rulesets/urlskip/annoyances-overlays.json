@@ -1,0 +1,25 @@
+/*
+ * Source by Subhan Haider
+ * All rights reserved.
+ */
+
+[
+ {
+  "re": "^[^:]+://(?:[^/]+\\.)?l\\.facebook\\.com/l\\.php\\?u=",
+  "steps": [
+   "?u"
+  ]
+ },
+ {
+  "re": "^[^:]+://(?:[^/]+\\.)?l\\.instagram\\.com/\\?u=",
+  "steps": [
+   "?u"
+  ]
+ },
+ {
+  "re": "^[^:]+://(?:[^/]+\\.)?urldefense\\.com/v.*?/__http",
+  "steps": [
+   "/__(.*)__;!!/"
+  ]
+ }
+]
