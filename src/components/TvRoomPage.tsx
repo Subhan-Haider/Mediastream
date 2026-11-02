@@ -11,11 +11,9 @@ import {
   ChevronRight,
   ShieldCheck,
   Sparkles,
-  QrCode,
   ExternalLink,
   Layers,
 } from 'lucide-react';
-import QRCode from 'qrcode';
 import { SERVER_PROVIDERS, buildServerUrl } from '../constants';
 
 interface TvMediaState {
@@ -32,7 +30,6 @@ export const TvRoomPage: React.FC = () => {
   const [tvName, setTvName] = useState<string>('Smart TV');
   const [networkIp, setNetworkIp] = useState<string>('localhost');
   const [port, setPort] = useState<number>(3001);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const [currentMedia, setCurrentMedia] = useState<TvMediaState | null>(null);
   const [activeServerKey, setActiveServerKey] = useState<string>('vidsrcto');
   const [showControls, setShowControls] = useState<boolean>(true);
@@ -79,23 +76,7 @@ export const TvRoomPage: React.FC = () => {
       });
   }, []);
 
-  // 3. Generate QR code for phone pairing
-  const currentHost = networkIp !== '0.0.0.0' ? networkIp : window.location.hostname;
-  const currentPort = window.location.port ? window.location.port : port;
-  const pairUrl = `${window.location.protocol}//${currentHost}${currentPort ? `:${currentPort}` : ''}/#/tv?pair=${tvCode}`;
-
-  useEffect(() => {
-    if (!tvCode) return;
-    QRCode.toDataURL(pairUrl, {
-      width: 240,
-      margin: 2,
-      color: { dark: '#0f172a', light: '#ffffff' },
-    })
-      .then((url) => setQrCodeUrl(url))
-      .catch(() => {});
-  }, [tvCode, pairUrl]);
-
-  // 4. Poll for Remote Commands
+  // 3. Poll for Remote Commands
   useEffect(() => {
     if (!tvCode) return;
 
@@ -150,6 +131,9 @@ export const TvRoomPage: React.FC = () => {
   const handleExitToStandby = () => {
     setCurrentMedia(null);
   };
+
+  const currentHost = networkIp !== '0.0.0.0' ? networkIp : window.location.hostname;
+  const currentPort = window.location.port ? window.location.port : port;
 
   // URL for player
   const currentStreamUrl = currentMedia
@@ -258,15 +242,15 @@ export const TvRoomPage: React.FC = () => {
           <div className="tv-standby-hero">
             <h1 className="tv-hero-headline">Ready to Stream on your Big Screen</h1>
             <p className="tv-hero-sub">
-              Play any movie or series directly from your Phone, Tablet, or Computer.
+              Tap <strong>Cast to TV</strong> on your PC to beam any movie or episode directly to this screen.
             </p>
 
-            <div className="tv-pairing-cards-container">
-              {/* Card 1: 4-Digit TV Code */}
-              <div className="tv-code-card">
-                <span className="tv-card-step">OPTION 1: TV CODE</span>
+            <div className="tv-pairing-cards-container" style={{ justifyContent: 'center' }}>
+              {/* Central TV Code Card */}
+              <div className="tv-code-card" style={{ maxWidth: '420px', width: '100%' }}>
+                <span className="tv-card-step">TV PAIRING CODE</span>
                 <span className="tv-card-instruction">
-                  On your PC or Phone, enter this TV Code:
+                  Enter this 4-digit code in the Cast to TV window:
                 </span>
                 <div className="tv-digit-boxes">
                   {tvCode ? (
@@ -280,19 +264,8 @@ export const TvRoomPage: React.FC = () => {
                   )}
                 </div>
                 <span className="tv-card-footnote">
-                  Device Name: <strong>{tvName}</strong>
+                  Device: <strong>{tvName}</strong>
                 </span>
-              </div>
-
-              {/* Card 2: QR Code Scan */}
-              <div className="tv-qr-card">
-                <span className="tv-card-step">OPTION 2: SCAN & CONTROL</span>
-                {qrCodeUrl ? (
-                  <img src={qrCodeUrl} alt="TV Remote Pairing QR" className="tv-qr-img" />
-                ) : (
-                  <div className="tv-qr-loading">Generating QR...</div>
-                )}
-                <span className="tv-qr-tip">Scan with Phone Camera to beam movies</span>
               </div>
             </div>
 
@@ -306,7 +279,7 @@ export const TvRoomPage: React.FC = () => {
 
           <div className="tv-standby-footer">
             <span>
-              💡 <strong>Tip:</strong> Keep this screen open on your Smart TV (Samsung, LG, FireStick, Android TV). When you tap <strong>Cast to TV</strong> on your PC, it will start playing here automatically!
+              💡 <strong>Tip:</strong> Keep this screen open on your Smart TV (Samsung, LG, FireStick, Roku, Apple TV). When you click <strong>Cast to TV</strong>, it will automatically connect and play!
             </span>
           </div>
         </div>
