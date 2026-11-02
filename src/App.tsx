@@ -11,6 +11,7 @@ import { MovieDetailsPage } from './components/MovieDetailsPage';
 import { CastProfilePage } from './components/CastProfilePage';
 import { LegalPage, LegalTabType } from './components/LegalPage';
 import { Footer } from './components/Footer';
+import { TvRoomPage } from './components/TvRoomPage';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import {
   MediaItem,
@@ -116,6 +117,10 @@ export const App: React.FC = () => {
   // WatchPage & Movie Details selected item state
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isWatchView, setIsWatchView] = useState<boolean>(false);
+  const [isTvRoom, setIsTvRoom] = useState<boolean>(() => {
+    const h = window.location.hash;
+    return h === '#/tv' || h.startsWith('#/tv?') || h === '#tv';
+  });
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTabType | null>(null);
   const [resumeConfig, setResumeConfig] = useState<{ season: number; episode: number; currentTime?: number } | null>(null);
@@ -169,6 +174,16 @@ export const App: React.FC = () => {
     }
 
     setLegalTab(null);
+
+    if (hash === '#/tv' || hash.startsWith('#/tv?') || hash === '#tv') {
+      setIsTvRoom(true);
+      setSelectedMedia(null);
+      setIsWatchView(false);
+      setSelectedPersonId(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setIsTvRoom(false);
 
     const shouldWatch = hash.startsWith('#/watch/');
     const [path, queryString] = hash.slice(1).split('?');
@@ -717,30 +732,34 @@ export const App: React.FC = () => {
   return (
     <div className={`cinematic-app-wrapper ${isWatchView ? 'cinematic-app-wrapper--watching' : ''}`}>
       {/* Top Floating Cinema Navbar */}
-      <Navbar
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        activeNav={selectedMedia ? (selectedMedia.mediaType === 'tv' ? 'tv' : 'movies') : activeNav}
-        onSelectNav={handleSelectNav}
-        onGoHome={() => handleSelectNav('home')}
-        searchQuery={searchQuery}
-        onSearchChange={(q) => {
-          setSearchQuery(q);
-          if (q.trim()) {
-            setSelectedMedia(null);
-            setSelectedPersonId(null);
-            setLegalTab(null);
-            setIsWatchView(false);
-          }
-        }}
-        onSearchClear={() => setSearchQuery('')}
-        watchlistCount={watchlist.length}
-        onOpenLegal={handleOpenLegal}
-      />
+      {!isTvRoom && (
+        <Navbar
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          activeNav={selectedMedia ? (selectedMedia.mediaType === 'tv' ? 'tv' : 'movies') : activeNav}
+          onSelectNav={handleSelectNav}
+          onGoHome={() => handleSelectNav('home')}
+          searchQuery={searchQuery}
+          onSearchChange={(q) => {
+            setSearchQuery(q);
+            if (q.trim()) {
+              setSelectedMedia(null);
+              setSelectedPersonId(null);
+              setLegalTab(null);
+              setIsWatchView(false);
+            }
+          }}
+          onSearchClear={() => setSearchQuery('')}
+          watchlistCount={watchlist.length}
+          onOpenLegal={handleOpenLegal}
+        />
+      )}
 
       {/* Main Content View */}
-      <main className={`cinematic-main-content ${selectedMedia || selectedPersonId || legalTab ? 'cinematic-main-content--fullbleed cinematic-main-content--watch' : ''}`}>
-        {legalTab ? (
+      <main className={`cinematic-main-content ${selectedMedia || selectedPersonId || legalTab || isTvRoom ? 'cinematic-main-content--fullbleed cinematic-main-content--watch' : ''}`}>
+        {isTvRoom ? (
+          <TvRoomPage />
+        ) : legalTab ? (
           <LegalPage
             activeTab={legalTab}
             onSelectTab={(tab) => {
@@ -1164,7 +1183,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Modern Cinema Footer with Educational & User Responsibility Notices */}
-      {!isWatchView && (
+      {!isWatchView && !isTvRoom && (
         <Footer
           onNavigate={handleSelectNav}
           onOpenLegal={handleOpenLegal}
