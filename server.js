@@ -3,6 +3,7 @@ import cors from 'cors';
 import axios from 'axios';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -18,6 +19,26 @@ app.use(express.json());
 // Cloud Health Check Endpoints (prevents 502 Bad Gateway)
 app.get('/health', (req, res) => res.status(200).send('OK'));
 app.get('/api/health', (req, res) => res.status(200).json({ status: 'healthy', uptime: process.uptime(), port: PORT }));
+
+// Local Network / Wi-Fi IP for Smart TV casting
+app.get('/api/network-ip', (req, res) => {
+  try {
+    const ifaces = os.networkInterfaces();
+    let localIp = 'localhost';
+    for (const name of Object.keys(ifaces)) {
+      for (const net of ifaces[name] || []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          localIp = net.address;
+          break;
+        }
+      }
+      if (localIp !== 'localhost') break;
+    }
+    res.json({ localIp, port: PORT });
+  } catch (err) {
+    res.json({ localIp: 'localhost', port: PORT });
+  }
+});
 
 // Serve Vite build output in production or public as fallback
 const distPath = path.join(__dirname, 'dist');

@@ -27,9 +27,11 @@ import {
   Moon,
   LayoutGrid,
   List,
+  Cast,
 } from 'lucide-react';
 import { MediaItem, TitleDetails, SeasonData } from '../types';
 import { SERVER_PROVIDERS, buildServerUrl } from '../constants';
+import { CastModal } from './CastModal';
 import {
   formatPlaybackTime,
   getSavedPlayback,
@@ -176,6 +178,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const [details, setDetails] = useState<TitleDetails | null>(null);
   const [adShieldEnabled, setAdShieldEnabled] = useState<boolean>(true);
   const [showShieldModal, setShowShieldModal] = useState<boolean>(false);
+  const [showCastModal, setShowCastModal] = useState<boolean>(false);
   const [strictSandbox, setStrictSandbox] = useState<boolean>(false);
   const [mediaUnavailable, setMediaUnavailable] = useState<boolean>(false);
   const [seasonDetails, setSeasonDetails] = useState<any>(null);
@@ -970,6 +973,18 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 </button>
               )}
 
+              {/* Cast to TV */}
+              <button
+                type="button"
+                className="wp-btn-cast"
+                onClick={() => setShowCastModal(true)}
+                title="Cast movie to Smart TV / Chromecast / AirPlay"
+                aria-label="Cast to TV"
+              >
+                <Cast size={15} />
+                <span>Cast to TV</span>
+              </button>
+
               {/* uBlock Shield */}
               <button
                 type="button"
@@ -1256,7 +1271,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
               src={isPlayerStarted ? currentEmbedUrl : 'about:blank'}
               title={title}
               className="wp-iframe"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; presentation; remote-playback"
               allowFullScreen
               sandbox={strictSandbox ? "allow-scripts allow-same-origin allow-forms allow-presentation allow-encrypted-media" : undefined}
               // Many stream providers reject embeds with no referrer. Keep the
@@ -1812,6 +1827,19 @@ export const WatchPage: React.FC<WatchPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Cast to TV & Big Screen Modal */}
+      <CastModal
+        isOpen={showCastModal}
+        onClose={() => setShowCastModal(false)}
+        title={title}
+        mediaType={item.mediaType}
+        mediaId={item.id}
+        season={currentSeason}
+        episode={currentEpisode}
+        currentEmbedUrl={currentEmbedUrl}
+        showToast={showToast}
+      />
     </div>
   );
 };

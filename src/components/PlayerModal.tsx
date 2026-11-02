@@ -12,9 +12,11 @@ import {
   Film,
   Loader2,
   ShieldCheck,
+  Cast,
 } from 'lucide-react';
 import { ActivePlayback, SeasonData, ServerProvider } from '../types';
 import { SERVER_PROVIDERS, buildServerUrl } from '../constants';
+import { CastModal } from './CastModal';
 
 interface PlayerModalProps {
   playback: ActivePlayback | null;
@@ -40,6 +42,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
   const [seasonsData, setSeasonsData] = useState<SeasonData[]>([]);
   const [isLoadingEmbed, setIsLoadingEmbed] = useState<boolean>(true);
   const [adShieldEnabled, setAdShieldEnabled] = useState<boolean>(true);
+  const [showCastModal, setShowCastModal] = useState<boolean>(false);
 
   // Fetch season and episode details when TV show is launched
   useEffect(() => {
@@ -209,6 +212,15 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
           <div className="modal-header-actions">
             <button
               type="button"
+              className="btn-modal-action"
+              onClick={() => setShowCastModal(true)}
+              title="Cast movie to TV / Chromecast / AirPlay"
+            >
+              <Cast size={16} color="#38bdf8" />
+            </button>
+
+            <button
+              type="button"
               className={`btn-modal-action ${adShieldEnabled ? 'shield-active' : ''}`}
               onClick={() => {
                 const nextState = !adShieldEnabled;
@@ -326,10 +338,10 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
             className="embed-iframe"
             sandbox={
               adShieldEnabled
-                ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
-                : 'allow-scripts allow-same-origin allow-forms allow-presentation allow-popups'
+                ? 'allow-scripts allow-same-origin allow-forms allow-presentation allow-encrypted-media'
+                : 'allow-scripts allow-same-origin allow-forms allow-presentation allow-encrypted-media allow-popups'
             }
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; presentation; remote-playback"
             allowFullScreen
             onLoad={() => setIsLoadingEmbed(false)}
             title={playback.title}
@@ -404,6 +416,19 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
             <span>Active: <strong>{SERVER_PROVIDERS.find((s) => s.key === activeServerKey)?.name}</strong></span>
           </div>
         </div>
+
+        {/* Cast to TV Modal */}
+        <CastModal
+          isOpen={showCastModal}
+          onClose={() => setShowCastModal(false)}
+          title={playback.title}
+          mediaType={playback.type}
+          mediaId={playback.id}
+          season={playback.season}
+          episode={playback.episode}
+          currentEmbedUrl={currentEmbedUrl}
+          showToast={showToast}
+        />
       </div>
     </div>
   );
