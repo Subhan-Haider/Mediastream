@@ -58,12 +58,17 @@ const HOME_MOVIE_COLLECTIONS = [
   { title: 'Romance', genre: 'Romance', sort: 'popular' },
 ];
 
+function isTvPairingRoute(hash: string) {
+  return hash === '#/tv' || hash.startsWith('#/tv?') || hash === '#tv' ||
+    (!hash && /^\/tv\/?$/.test(window.location.pathname));
+}
+
 export const App: React.FC = () => {
   // Theme state
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     const savedTheme = localStorage.getItem(THEME_KEY);
     if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
-    return /^#(?:\/tv(?:\?|$)|tv$)/.test(window.location.hash) || /^\/tv\/?$/.test(window.location.pathname) ? 'light' : 'dark';
+    return isTvPairingRoute(window.location.hash) ? 'light' : 'dark';
   });
 
   // Navigation tab: 'home' | 'movies' | 'tv' | 'watchlist'
@@ -151,10 +156,7 @@ export const App: React.FC = () => {
   // WatchPage & Movie Details selected item state
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isWatchView, setIsWatchView] = useState<boolean>(false);
-  const [isTvRoom, setIsTvRoom] = useState<boolean>(() => {
-    const h = window.location.hash;
-    return h === '#/tv' || h.startsWith('#/tv?') || h === '#tv';
-  });
+  const [isTvRoom, setIsTvRoom] = useState(() => isTvPairingRoute(window.location.hash));
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTabType | null>(null);
   const [resumeConfig, setResumeConfig] = useState<{ season: number; episode: number; currentTime?: number } | null>(null);
@@ -168,6 +170,8 @@ export const App: React.FC = () => {
   const loadMediaFromHash = (hash: string) => {
     const requestId = ++hashRequestRef.current;
     loadingHashRef.current = false;
+    const isTvPairing = isTvPairingRoute(hash);
+    setIsTvRoom(isTvPairing);
     if (hash.startsWith('#/privacy')) {
       setLegalTab('privacy');
       setSelectedMedia(null);
@@ -201,8 +205,7 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (hash === '#/tv' || hash.startsWith('#/tv?') || hash === '#tv') {
-      setIsTvRoom(true);
+    if (isTvPairing) {
       setSelectedMedia(null);
       setIsWatchView(false);
       setSelectedPersonId(null);
@@ -210,8 +213,6 @@ export const App: React.FC = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    setIsTvRoom(false);
-
     if (!hash || (!hash.startsWith('#/watch/') && !hash.startsWith('#/movie/') && !hash.startsWith('#/tv/') && !hash.startsWith('#/person/'))) {
       if (hash === '' || hash === '#' || hash === '#/') {
         setSelectedMedia(null);

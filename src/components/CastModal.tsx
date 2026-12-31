@@ -30,7 +30,7 @@ export const CastModal: React.FC<CastModalProps> = ({
   const [connection, setConnection] = useState<{ code: string; controllerToken: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [tvUrl, setTvUrl] = useState(() => new URL('/#/tv', window.location.origin).href);
+  const [tvUrl, setTvUrl] = useState(() => new URL('/tv', window.location.origin).href);
   const { PresentationRequest } = window as PresentationBrowser;
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export const CastModal: React.FC<CastModalProps> = ({
       .then(response => response.json())
       .then(({ localIp }) => {
         if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(localIp)) return;
-        const address = new URL('/#/tv', window.location.origin);
+        const address = new URL('/tv', window.location.origin);
         address.hostname = localIp;
         setTvUrl(address.href);
       })

@@ -48,11 +48,6 @@ app.get('/api/network-ip', (req, res) => {
 
 app.use('/api/tv', createTvCastingRouter());
 
-// Direct shortcut /tv -> /#/tv
-app.get('/tv', (req, res) => {
-  res.redirect('/#/tv');
-});
-
 // Serve Vite build output in production or public as fallback
 const distPath = path.join(__dirname, 'dist');
 if (fs.existsSync(distPath)) {
