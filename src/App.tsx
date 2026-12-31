@@ -16,6 +16,7 @@ import {
 import { Flame, Film, Tv, Heart, Loader2, Search, SearchX, X, ChevronLeft, ChevronRight, ChevronDown, Sparkles, Compass } from 'lucide-react';
 import { POPULAR_SUGGESTIONS } from './constants';
 import { resilientFetchJson, fetchStreamingMovies } from './services/apiClient';
+import { rankTitleMatches } from './services/titleMatching.js';
 import { getPersonalizedRecommendations, PersonalizedRecommendations } from './services/recommendationEngine';
 
 const BrowsePage = React.lazy(() => import('./components/BrowsePage').then((module) => ({ default: module.BrowsePage })));
@@ -504,13 +505,31 @@ export const App: React.FC = () => {
       clearTimeout(searchDebounceRef.current);
     }
 
+    const showLocalMatches = () => {
+      const catalog = new Map<string, MediaItem>();
+      for (const item of [...trendingItems, ...movieItems, ...tvItems, ...movieCollections.flatMap(({ items }) => items), ...streamingCollections.flatMap(({ items }) => items)]) {
+        catalog.set(`${item.mediaType}-${item.id}`, item);
+      }
+
+      const results = rankTitleMatches(query, [...catalog.values()]).slice(0, 18);
+      if (!results.length) return false;
+      setSearchResults(results);
+      setSearchPage(1);
+      setSearchTotalPages(1);
+      setSearchTotalResults(results.length);
+      setCorrectedQuery(results[0].title);
+      return true;
+    };
+
     searchDebounceRef.current = setTimeout(async () => {
       try {
         const data = await resilientFetchJson(
           `/api/search-titles?q=${encodeURIComponent(query)}&type=all&page=1`
         );
         if (requestId !== searchRequestRef.current) return;
-        setSearchResults(data.results || []);
+        const results: MediaItem[] = data.results || [];
+        if (!results.length && showLocalMatches()) return;
+        setSearchResults(results);
         setSearchPage(data.page || 1);
         setSearchTotalPages(data.totalPages || 1);
         setSearchTotalResults(data.totalResults || 0);
@@ -518,7 +537,13 @@ export const App: React.FC = () => {
       } catch (err) {
         if (requestId !== searchRequestRef.current) return;
         console.error('Search error:', err);
-        showToast('Failed to perform search', 'warning');
+        if (!showLocalMatches()) {
+          setSearchResults([]);
+          setSearchTotalResults(0);
+          setSearchPage(1);
+          setSearchTotalPages(1);
+          showToast('Failed to perform search', 'warning');
+        }
       } finally {
         if (requestId === searchRequestRef.current) setIsSearching(false);
       }

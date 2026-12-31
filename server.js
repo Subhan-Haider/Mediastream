@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { probeEmbed } from './server-health.js';
+import { getSearchCandidates, rankTitleMatches, titleMatchScore } from './src/services/titleMatching.js';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -483,114 +484,45 @@ app.get('/api/browse-titles', async (req, res) => {
 // -------------------------------------------------------------
 // Fuzzy Typo & Candidate Matching Helpers
 // -------------------------------------------------------------
-function levenshteinDistance(s1, s2) {
-  const a = (s1 || '').toLowerCase();
-  const b = (s2 || '').toLowerCase();
-  const matrix = [];
-  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-  for (let i = 1; i <= b.length; i++) {
-    for (let j = 1; j <= a.length; j++) {
-      if (b.charAt(i - 1) === a.charAt(j - 1)) {
-        matrix[i][j] = matrix[i - 1][j - 1];
-      } else {
-        matrix[i][j] = Math.min(
-          matrix[i - 1][j - 1] + 1,
-          matrix[i][j - 1] + 1,
-          matrix[i - 1][j] + 1
-        );
-      }
+async function fetchSpellingSuggestions(query) {
+  const [google, duckDuckGo] = await Promise.allSettled([
+    axios.get('https://suggestqueries.google.com/complete/search', {
+      params: { client: 'firefox', q: query }, timeout: 2200,
+      headers: { 'User-Agent': DEFAULT_USER_AGENT },
+    }),
+    axios.get('https://duckduckgo.com/ac/', {
+      params: { q: query, type: 'list' }, timeout: 2200,
+      headers: { 'User-Agent': DEFAULT_USER_AGENT },
+    }),
+  ]);
+  const suggestions = [];
+  if (google.status === 'fulfilled' && Array.isArray(google.value.data?.[1])) suggestions.push(...google.value.data[1]);
+  if (duckDuckGo.status === 'fulfilled' && Array.isArray(duckDuckGo.value.data)) {
+    for (const item of duckDuckGo.value.data) {
+      if (typeof item?.phrase === 'string') suggestions.push(item.phrase);
+      if (Array.isArray(item)) suggestions.push(...item.filter((value) => typeof value === 'string'));
     }
   }
-  return matrix[b.length][a.length];
+  return suggestions;
 }
 
-async function findTypoCandidates(query) {
-  const candidates = new Set();
-  const qLower = query.toLowerCase().trim();
-
-  const normalized = qLower.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (normalized && normalized !== qLower) candidates.add(normalized);
-  const compact = qLower.replace(/[^a-z0-9]/g, '');
-  if (compact.length >= 5 && compact !== qLower) candidates.add(compact);
-
-  // Generate common single-character deletion and adjacent-key transposition
-  // variants so a typo in the middle of a title is treated like a typo at the end.
-  if (compact.length >= 5 && compact.length <= 24) {
-    for (let index = 0; index < compact.length; index += 1) {
-      candidates.add(`${compact.slice(0, index)}${compact.slice(index + 1)}`);
-    }
-    for (let index = 0; index < compact.length - 1; index += 1) {
-      if (compact[index] === compact[index + 1]) continue;
-      candidates.add(`${compact.slice(0, index)}${compact[index + 1]}${compact[index]}${compact.slice(index + 2)}`);
+function cachedTitleMatches(query, filterType) {
+  const unique = new Map();
+  for (const entry of [...searchCache.values()].slice(-100)) {
+    for (const item of entry.data?.results || []) {
+      if (!item.title || !item.id || (filterType !== 'all' && item.mediaType !== filterType)) continue;
+      unique.set(`${item.mediaType}-${item.id}`, item);
     }
   }
-
-  // 2. Fetch suggestions from completion APIs
-  try {
-    const [gRes, ddgRes] = await Promise.allSettled([
-      axios.get(
-        `https://suggestqueries.google.com/complete/search?client=firefox&q=${encodeURIComponent(query)}`,
-        {
-          timeout: 3000,
-          headers: { 'User-Agent': DEFAULT_USER_AGENT },
-        }
-      ),
-      axios.get(`https://duckduckgo.com/ac/?q=${encodeURIComponent(query)}&type=list`, {
-        timeout: 3000,
-        headers: { 'User-Agent': DEFAULT_USER_AGENT },
-      }),
-    ]);
-
-    const suggestions = [];
-    if (gRes.status === 'fulfilled' && Array.isArray(gRes.value.data?.[1])) {
-      suggestions.push(...gRes.value.data[1]);
-    }
-    if (ddgRes.status === 'fulfilled' && Array.isArray(ddgRes.value.data?.[1])) {
-      suggestions.push(...ddgRes.value.data[1]);
-    }
-
-    for (let s of suggestions) {
-      if (typeof s !== 'string') continue;
-      const cleaned = s
-        .replace(
-          /\b(movie|movies|cast|trailer|watch|film|meaning|full movie|show|series|episodes|free|release date)\b/gi,
-          ''
-        )
-        .trim()
-        .toLowerCase();
-      if (cleaned && cleaned !== qLower && cleaned.length >= 3) {
-        candidates.add(cleaned);
-      }
-    }
-  } catch (e) {
-    // Ignore completion errors
-  }
-
-  // 3. If multi-word query, add individual tokens
-  const words = qLower.split(/\s+/).filter((w) => w.length >= 3);
-  if (words.length > 1) {
-    words.forEach((w) => candidates.add(w));
-  }
-
-  // 4. Sort candidates by Levenshtein distance & length difference
-  const sorted = Array.from(candidates);
-  sorted.sort((a, b) => {
-    const distA = levenshteinDistance(qLower, a);
-    const distB = levenshteinDistance(qLower, b);
-    if (distA !== distB) return distA - distB;
-    return Math.abs(a.length - qLower.length) - Math.abs(b.length - qLower.length);
-  });
-
-  return sorted.slice(0, 8);
+  return rankTitleMatches(query, [...unique.values()]).slice(0, 30);
 }
 
 // -------------------------------------------------------------
 // Direct Title Search Endpoint (Movies & TV Shows) with Typo-Tolerance
 // -------------------------------------------------------------
 app.get('/api/search-titles', async (req, res) => {
-  const query = (req.query.q || '').trim();
-  const filterType = req.query.type || 'all'; // 'all', 'movie', 'tv'
+  const query = String(req.query.q || '').trim().slice(0, 120);
+  const filterType = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : 'all';
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
 
   if (!query) {
@@ -663,69 +595,94 @@ app.get('/api/search-titles', async (req, res) => {
     let correctedQuery = null;
     let isCorrected = false;
 
-    // ── SMART TYPO & FUZZY FALLBACK ──────────────────────────────
-    // If strict TMDB search yielded 0 results, check typo candidates
-    if (sanitized.length === 0 && page === 1) {
-      const candidates = await findTypoCandidates(query);
-      const candidateResults = await Promise.all(candidates.map(async (candidate) => {
-        try {
-          const candRes = await axios.get(tmdbEndpoint, {
-            params: {
-              query: candidate,
-              api_key: TMDB_API_KEY,
-              include_adult: false,
-              language: 'en-US',
-              page: 1,
-            },
-            timeout: 4500,
-            headers: { 'User-Agent': DEFAULT_USER_AGENT },
-          });
-          return { candidate, items: candRes.data?.results || [] };
-        } catch {
-          return { candidate, items: [] };
-        }
-      }));
-
-      const seenFallbackIds = new Set();
-      const relatedResults = [];
-      for (const match of candidateResults) {
-        const items = match.items
-          .filter((item) => filterType !== 'all' || item.media_type === 'movie' || item.media_type === 'tv')
-          .slice(0, 18);
+    // Recover from misspellings using cached titles, spelling suggestions and
+    // partial TMDB queries. Rank the actual titles instead of the query variants.
+    const directCount = sanitized.length;
+    if (page === 1 && (directCount === 0 ? query.length >= 3 : directCount <= 3 && query.length >= 5)) {
+      const cachedMatches = cachedTitleMatches(query, filterType);
+      const seen = new Set();
+      const candidates = [];
+      const addItems = (items) => {
         for (const item of items) {
-          const mediaType = item.media_type || (filterType === 'tv' ? 'tv' : 'movie');
-          const uniqueKey = `${item.id}-${mediaType}`;
-          if (seenFallbackIds.has(uniqueKey)) continue;
-          seenFallbackIds.add(uniqueKey);
-          const releaseDate = item.release_date || item.first_air_date || '';
-          relatedResults.push({
-            id: String(item.id),
-            title: item.title || item.name || 'Untitled',
-            mediaType,
-            year: releaseDate ? releaseDate.substring(0, 4) : 'N/A',
-            releaseDate,
-            poster: (item.poster_path || item.backdrop_path)
-              ? `https://image.tmdb.org/t/p/w300${item.poster_path || item.backdrop_path}`
-              : null,
-            backdrop: (item.backdrop_path || item.poster_path)
-              ? `https://image.tmdb.org/t/p/w780${item.backdrop_path || item.poster_path}`
-              : null,
-            overview: item.overview || 'No description available.',
-            rating: item.vote_average ? item.vote_average.toFixed(1) : null,
-          });
+          if (!item?.id || item.adult) continue;
+          const mediaType = item.mediaType || item.media_type || (filterType === 'all' ? null : filterType);
+          if (mediaType !== 'movie' && mediaType !== 'tv') continue;
+          if (filterType !== 'all' && mediaType !== filterType) continue;
+          const key = `${mediaType}-${item.id}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          candidates.push({ ...item, mediaType });
+        }
+      };
+      addItems(cachedMatches);
+
+      const searched = new Set([query.toLowerCase()]);
+      const searchCandidates = async (queries) => {
+        const unique = queries.filter((candidate) => {
+          const key = candidate.toLowerCase();
+          if (searched.has(key)) return false;
+          searched.add(key);
+          return true;
+        });
+        const matches = await Promise.allSettled(unique.map((candidate) => axios.get(tmdbEndpoint, {
+          params: { query: candidate, api_key: TMDB_API_KEY, include_adult: false, language: 'en-US', page: 1 },
+          timeout: 3500,
+          headers: { 'User-Agent': DEFAULT_USER_AGENT },
+        })));
+        for (const match of matches) {
+          if (match.status === 'fulfilled') addItems(match.value.data?.results || []);
+        }
+      };
+
+      const { primary, secondary } = getSearchCandidates(query);
+      const strongestCached = cachedMatches[0];
+      if (strongestCached && titleMatchScore(query, strongestCached.title) >= 0.8) {
+        await searchCandidates([strongestCached.title]);
+      } else {
+        const [, suggestions] = await Promise.all([
+          searchCandidates(primary),
+          fetchSpellingSuggestions(query),
+        ]);
+        const suggestedQueries = getSearchCandidates(query, suggestions).primary;
+        await searchCandidates(suggestedQueries.slice(0, 8));
+        const ranked = rankTitleMatches(query, candidates);
+        if (!ranked.length || titleMatchScore(query, ranked[0].title || ranked[0].name) < 0.8) {
+          await searchCandidates(secondary);
         }
       }
-      if (relatedResults.length > 0) {
-        sanitized = relatedResults.slice(0, 18);
-        correctedQuery = candidateResults.find((match) => match.items.length > 0)?.candidate || null;
-        isCorrected = true;
+
+      const related = rankTitleMatches(query, candidates).slice(0, 18);
+      if (related.length > 0) {
+        const relatedItems = related.map((item) => {
+          if (item.media_type === undefined && item.poster !== undefined) return item;
+          const releaseDate = item.release_date || item.first_air_date || '';
+          return {
+            id: String(item.id),
+            title: item.title || item.name || 'Untitled',
+            mediaType: item.mediaType,
+            year: releaseDate ? releaseDate.substring(0, 4) : 'N/A',
+            releaseDate,
+            poster: (item.poster_path || item.backdrop_path) ? `https://image.tmdb.org/t/p/w300${item.poster_path || item.backdrop_path}` : null,
+            backdrop: (item.backdrop_path || item.poster_path) ? `https://image.tmdb.org/t/p/w780${item.backdrop_path || item.poster_path}` : null,
+            overview: item.overview || 'No description available.',
+            rating: item.vote_average ? item.vote_average.toFixed(1) : null,
+          };
+        });
+        if (directCount === 0) {
+          sanitized = relatedItems;
+          correctedQuery = sanitized[0].title;
+          isCorrected = true;
+        } else {
+          const directKeys = new Set(sanitized.map((item) => `${item.mediaType}-${item.id}`));
+          sanitized = [...sanitized, ...relatedItems.filter((item) => !directKeys.has(`${item.mediaType}-${item.id}`))].slice(0, 18);
+        }
       }
     }
 
     const responsePayload = {
       page,
       totalPages: isCorrected ? 1 : Math.min(tmdbRes.data?.total_pages || 1, 50),
-      totalResults: isCorrected ? sanitized.length : (tmdbRes.data?.total_results || sanitized.length),
+      totalResults: isCorrected ? sanitized.length : Math.max(tmdbRes.data?.total_results || 0, sanitized.length),
       results: sanitized,
       originalQuery: query,
       correctedQuery: correctedQuery,

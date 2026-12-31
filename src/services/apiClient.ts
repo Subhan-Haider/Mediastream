@@ -5,6 +5,7 @@
  */
 
 import type { MediaItem } from '../types';
+import { getSearchCandidates, rankTitleMatches, titleMatchScore } from './titleMatching.js';
 
 const TMDB_API_KEY = '8265bd1679663a7ea12ac168da84d2e8';
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
@@ -160,21 +161,56 @@ export async function resilientFetchJson(url: string, init?: RequestInit): Promi
 
     // 3. Search Titles (/api/search-titles)
     if (pathname.includes('/api/search-titles')) {
-      const query = params.get('q') || '';
+      const query = (params.get('q') || '').trim().slice(0, 120);
       const page = params.get('page') || '1';
+      const type = params.get('type') === 'movie' ? 'movie' : params.get('type') === 'tv' ? 'tv' : 'all';
       if (!query.trim()) {
         return { page: 1, totalPages: 1, totalResults: 0, results: [] };
       }
-      const tmdbRes = await fetch(
-        `${TMDB_BASE_URL}/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&page=${page}&include_adult=false`
-      );
-      const data = await tmdbRes.json();
-      const filtered = (data.results || []).filter((i: any) => i.media_type === 'movie' || i.media_type === 'tv');
+      const search = async (title: string, searchPage = '1') => {
+        const searchParams = new URLSearchParams({ api_key: TMDB_API_KEY, query: title, page: searchPage, include_adult: 'false' });
+        const response = await fetch(`${TMDB_BASE_URL}/search/${type === 'all' ? 'multi' : type}?${searchParams}`);
+        if (!response.ok) throw new Error('Title search failed');
+        return await response.json();
+      };
+      const onlyTitles = (items: any[]): any[] => items.filter((item) => item.id && !item.adult && (type !== 'all' || item.media_type === 'movie' || item.media_type === 'tv'));
+      const data = await search(query, page);
+      const filtered = onlyTitles(data.results || []);
+
+      if (page === '1' && (!filtered.length ? query.length >= 3 : filtered.length <= 3 && query.length >= 5)) {
+        const { primary, secondary } = getSearchCandidates(query);
+        const candidates = new Map<string, any>();
+        const searchCandidates = async (queries: string[]) => {
+          const matches = await Promise.allSettled(queries.map((candidate) => search(candidate)));
+          for (const match of matches) {
+            if (match.status !== 'fulfilled') continue;
+            for (const item of onlyTitles(match.value.results || [])) {
+              candidates.set(`${item.media_type || type}-${item.id}`, item);
+            }
+          }
+        };
+        await searchCandidates(primary);
+        let ranked = rankTitleMatches(query, [...candidates.values()]);
+        if (!ranked.length || titleMatchScore(query, ranked[0].title || ranked[0].name) < 0.8) {
+          await searchCandidates(secondary);
+          ranked = rankTitleMatches(query, [...candidates.values()]);
+        }
+        if (ranked.length) {
+          const results = ranked.slice(0, 18).map((item) => formatTmdbItem(item, type === 'all' ? undefined : type));
+          if (!filtered.length) return { page: 1, totalPages: 1, totalResults: results.length, results, isCorrected: true, correctedQuery: results[0].title };
+
+          const directResults = filtered.map((item) => formatTmdbItem(item, type === 'all' ? undefined : type));
+          const directKeys = new Set(directResults.map((item) => `${item.mediaType}-${item.id}`));
+          const combined = [...directResults, ...results.filter((item) => !directKeys.has(`${item.mediaType}-${item.id}`))].slice(0, 18);
+          return { page: 1, totalPages: data.total_pages || 1, totalResults: Math.max(data.total_results || 0, combined.length), results: combined };
+        }
+      }
+
       return {
         page: data.page || 1,
         totalPages: data.total_pages || 1,
-        totalResults: filtered.length,
-        results: filtered.map((i: any) => formatTmdbItem(i)),
+        totalResults: data.total_results || filtered.length,
+        results: filtered.map((i: any) => formatTmdbItem(i, type === 'all' ? undefined : type)),
       };
     }
 
