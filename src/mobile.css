@@ -1,0 +1,191 @@
+/* Shared phone layouts. Keep overflow local to the rows that are meant to swipe. */
+.wp-episode-card { font-family: inherit; text-align: start; }
+.wp-episode-card :is(.wp-episode-card-thumb-wrap, .wp-episode-card-info, .wp-episode-card-title) { display: block; }
+.mobile-sidebar-brand { background: none; color: inherit; border: 0; padding: 0; }
+.share-link-dialog { position: fixed; inset: 0; height: fit-content; }
+
+@media (max-width: 768px) {
+  .cinematic-nav .nav-container {
+    padding: calc(6px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px));
+    gap: 6px;
+  }
+  .cinematic-nav .nav-left-cluster { flex: 1; min-width: 0; gap: 6px; }
+  .cinematic-nav .nav-brand,
+  .cinematic-nav .nav-brand .sr-brand-logo-container { min-width: 0; max-width: 100%; }
+  .cinematic-nav .nav-brand .sr-brand-wordmark { min-width: 0; max-width: 100%; }
+  .cinematic-nav .nav-right-actions { gap: 6px; flex-shrink: 0; }
+  .cinematic-nav :is(.nav-hamburger-btn, .nav-mobile-search-btn, .nav-theme-btn) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  .cinematic-nav .mobile-search-overlay {
+    position: static;
+    padding: 4px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px));
+  }
+  .cinematic-nav .mobile-search-box { padding: 3px 6px 3px 10px; gap: 4px; }
+  .cinematic-nav .mobile-search-input,
+  .search-results-bar .search-bar-input,
+  .watch-room-clean .wp-position-entry-input,
+  .cast-to-tv-form input,
+  .share-link-field input { font-size: 16px !important; min-width: 0; }
+  .mobile-search-input::-webkit-search-cancel-button { display: none; }
+  .cinematic-nav .mobile-search-action-btn { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+  #root:has(.mobile-search-active) .search-results-bar-wrap { display: none; }
+  .mobile-home-search-wrap .mobile-home-search-trigger {
+    width: 100%;
+    min-height: 48px;
+    font: inherit;
+    text-align: left;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .mobile-sidebar-drawer {
+    width: min(360px, calc(100% - 20px)) !important;
+    max-width: none !important;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overscroll-behavior-y: contain;
+  }
+  .mobile-sidebar-brand { min-width: 0; text-align: left; }
+  .mobile-sidebar-drawer :is(.mobile-sidebar-close, .mobile-sidebar-legal-links button) { min-width: 44px; min-height: 44px; }
+  .mobile-sidebar-drawer .mobile-sidebar-legal-links { flex-wrap: wrap; }
+
+  .cinematic-main-content .hero-spotlight-container {
+    height: auto !important;
+    min-height: clamp(350px, 60svh, 510px) !important;
+    max-height: none !important;
+  }
+  .hero-spotlight-container .hero-top-toolbar { gap: 6px; }
+  .hero-spotlight-container .hero-action-icon-btn { width: 40px !important; height: 40px !important; }
+  .hero-spotlight-container .hero-mobile-dot { min-width: 32px; min-height: 40px; }
+  .hero-spotlight-container .hero-mobile-dot::after { top: calc(50% - 3px); }
+  .hero-spotlight-container .spotlight-actions { flex-wrap: wrap; }
+  .hero-spotlight-container :is(.btn-spotlight-play, .btn-spotlight-watchlist) { min-height: 44px; }
+  .cinema-rows-container :is(.continue-header, .continue-header-right, .media-row-header) { flex-wrap: wrap; }
+  .cinema-rows-container .continue-title-group { flex-shrink: 1; }
+  .cinema-rows-container :is(.media-row-title, .continue-title-text) { white-space: normal; overflow-wrap: anywhere; }
+  .cinema-rows-container .continue-scroll-row { scroll-snap-type: x proximity; }
+  .cinema-rows-container .continue-card {
+    flex-basis: min(86vw, 360px) !important;
+    width: min(86vw, 360px) !important;
+    max-width: 100%;
+    scroll-snap-align: start;
+  }
+  .cinematic-main-content .clean-media-card .card-heart-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  .browse-page :is(.browse-header, .browse-header-left),
+  .search-results-gallery .search-results-header { gap: 10px; }
+  .browse-header-left > div:last-child,
+  .search-results-header > div { min-width: 0; }
+  .browse-page .browse-title,
+  .search-results-gallery .search-results-title { overflow-wrap: anywhere; }
+  .search-results-gallery .search-results-header { flex-wrap: wrap; align-items: baseline; }
+  .cinematic-main-content .browse-page .browse-genre-bar { margin-inline: 0 !important; padding-inline: 0 !important; }
+  :is(.browse-page, .search-results-gallery) :is(.genre-chip, .sort-chip, .browse-filter-toggle, .search-filter-chip, .browse-load-more-btn) {
+    min-height: 44px;
+  }
+  .watchlist-page .watchlist-toolbar :is(button, select),
+  .watchlist-page .watchlist-browse { min-height: 44px; }
+  .cinematic-main-content .watchlist-page { padding-inline: 0; }
+  .watchlist-page .watchlist-poster-grid .card-title { white-space: normal !important; }
+
+  :is(.title-detail-page, .cast-profile-page) :is(.wp-title, .wp-section-title, .cast-meta-pill) { overflow-wrap: anywhere; }
+  .title-detail-page .wp-cta-secondary-row button { min-height: 44px !important; white-space: normal; }
+  :is(.title-detail-page, .cast-profile-page) :is(.mdp-back-btn, .mdp-share-btn, .wp-switch-btn, .wp-swipe-btn, .cast-social-btn) {
+    min-height: 44px;
+  }
+  .premium-trailer .wp-trailer-dialog { overscroll-behavior-y: contain; }
+  .premium-trailer :is(.wp-trailer-close, .wp-trailer-watch-btn) { min-height: 44px; }
+  .premium-trailer .wp-trailer-close { min-width: 44px; }
+  .premium-trailer .wp-trailer-footer { flex-wrap: wrap; }
+
+  .wp-cinema-room.watch-room-clean :is(.watch-room-button, .watch-source-field select, .watch-more-panel button) { min-height: 44px; }
+  .wp-cinema-room.watch-room-clean .watch-heading-group > button,
+  .wp-cinema-room.watch-room-clean .watch-header-actions > button,
+  .wp-cinema-room.watch-room-clean .watch-more-tools > summary { min-width: 44px; }
+  .wp-cinema-room.watch-room-clean .watch-source-field { min-width: 0; }
+  .wp-cinema-room.watch-room-clean .watch-heading h1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .wp-cinema-room.watch-room-clean .wp-frame-wrap:not(.wp-frame-wrap--fullscreen):not(:fullscreen):has(.wp-unreleased-hero) {
+    min-height: clamp(310px, 73vw, 410px) !important;
+  }
+  .watch-room-clean .wp-unreleased-hero { overflow-y: auto; }
+  .watch-room-clean .wp-unreleased-content { padding: 16px; }
+  .watch-room-clean .wp-unreleased-actions { flex-wrap: wrap; }
+  .watch-room-clean .wp-playback-tracker-left { flex-wrap: wrap; }
+  .watch-room-clean .wp-playback-tracker-right { justify-content: flex-start !important; flex-wrap: wrap; }
+  .watch-room-clean .wp-position-entry { flex: 1 0 100%; display: flex; flex-wrap: wrap; }
+  .watch-room-clean .wp-position-entry-input { flex: 1 1 100%; min-height: 44px; }
+  .watch-room-clean :is(.wp-playback-jump-btn, .wp-playback-save-btn, .wp-playback-reset-btn, .wp-season-pill, .wp-view-toggle-btn) { min-height: 44px; }
+  .watch-room-clean :is(.wp-ep-arrow, .wp-ep-arrow-btn) { min-width: 44px; min-height: 44px; }
+  .watch-room-clean .wp-ep-dock { flex-wrap: wrap; gap: 6px; }
+  .watch-room-clean .wp-ep-stepper { min-width: 0; max-width: 100%; }
+  .watch-room-clean .wp-ep-counter { min-width: 0 !important; white-space: nowrap; }
+  .watch-room-clean :is(.wp-episodes-header, .wp-episodes-header-left, .wp-episodes-header-right) { flex-wrap: wrap; gap: 6px; }
+  .watch-room-clean .wp-episodes-grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .watch-room-clean .wp-episode-card { min-width: 0; }
+  .watch-room-clean .wp-episode-card:focus-visible { outline: 2px solid var(--room-accent-text); outline-offset: 2px; }
+  .watch-room-clean .wp-episodes-carousel-container { scroll-snap-type: x proximity; }
+  .watch-room-clean .wp-episodes-carousel-container .wp-episode-card { scroll-snap-align: start; }
+  .watch-room-clean .adshield-modal-dialog { max-height: calc(100dvh - 24px); overscroll-behavior-y: contain; }
+
+  .cast-to-tv-dialog,
+  .share-link-dialog { overscroll-behavior-y: contain; }
+  .cast-to-tv-dialog :is(input, button),
+  .share-link-dialog .share-link-close { min-height: 44px; }
+  .share-link-dialog .share-link-close { min-width: 44px; }
+  .share-link-dialog .share-link-actions { flex-wrap: wrap; }
+  .share-link-dialog .share-link-actions button { flex: 1 1 auto; }
+  .tv-room-container .tv-player-overlay { padding: 12px; }
+  .tv-room-container :is(.tv-player-overlay-inner, .tv-player-actions) { flex-wrap: wrap; gap: 8px; }
+  .tv-room-container .tv-player-info { min-width: 0; }
+  .tv-room-container .tv-player-title { overflow-wrap: anywhere; }
+  .tv-room-container :is(.tv-btn-action, .tv-server-chip) { min-height: 44px; }
+
+  .legal-fullpage-wrapper :is(p, li, .legal-action-btn) { overflow-wrap: anywhere; }
+  .legal-fullpage-wrapper .legal-tabs-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+    gap: 7px;
+  }
+  .legal-fullpage-wrapper .legal-tab-btn { white-space: normal; justify-content: center; }
+  .legal-fullpage-wrapper :is(.legal-back-btn, .legal-tab-btn, .legal-doc-footer-links button, .legal-doc-back-top-btn) { min-height: 44px; }
+  .loot-footer :is(.loot-footer-inline-link, .loot-footer-link) { min-height: 44px; }
+  .toast-container { max-width: calc(100% - 24px); bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 400px) {
+  .cinematic-nav .nav-brand .sr-brand-wordmark { max-width: 30vw; }
+  .cinematic-nav .nav-brand .sr-brand-logo-img { width: 28px !important; height: 28px !important; }
+  .title-detail-page .wp-cta-secondary-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .cast-to-tv-dialog :is(.cast-to-tv-form, .cast-to-tv-address) { flex-wrap: wrap; }
+  .cast-to-tv-dialog :is(.cast-to-tv-form, .cast-to-tv-address) > * { flex: 1 1 100%; }
+  .watchlist-page .watchlist-filters button svg { display: none; }
+  .tv-standby-screen .tv-standby-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .tv-standby-screen .tv-standby-actions { display: contents; }
+  .tv-standby-screen .tv-status-badge { grid-area: 2 / 1; justify-self: start; }
+  .tv-standby-screen .tv-theme-toggle { grid-area: 1 / 2; }
+}
+
+@media (max-width: 350px) {
+  .wp-cinema-room.watch-room-clean .watch-source-actions { flex-wrap: wrap; }
+  .watch-room-clean .wp-episodes-grid-container { grid-template-columns: 1fr !important; }
+  .watch-room-clean .wp-frame-wrap:not(.wp-frame-wrap--fullscreen):not(:fullscreen):has(.wp-launch-screen) { min-height: 190px !important; }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .premium-trailer.wp-trailer-backdrop .wp-trailer-frame-wrap { max-height: 59dvh; }
+  .tv-room-container .tv-standby-screen { gap: 18px; }
+}

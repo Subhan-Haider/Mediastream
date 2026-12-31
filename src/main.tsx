@@ -4,6 +4,7 @@ import App from './App';
 import './index.css';
 import './cast.css';
 import './premium.css';
+import './mobile.css';
 
 const rootElement = document.getElementById('root');
 if (rootElement) {

@@ -13,6 +13,8 @@ interface NavbarProps {
   onSearchChange: (q: string) => void;
   onSearchClear: () => void;
   watchlistCount: number;
+  mobileSearchOpen: boolean;
+  setMobileSearchOpen: (open: boolean) => void;
   onOpenLegal?: (tab: 'terms' | 'privacy' | 'dmca' | 'disclaimer') => void;
 }
 
@@ -26,9 +28,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSearchChange,
   onSearchClear,
   watchlistCount,
+  mobileSearchOpen,
+  setMobileSearchOpen,
   onOpenLegal,
 }) => {
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -38,10 +41,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       mobileInputRef.current.focus();
     }
   }, [mobileSearchOpen]);
-
-  const handleOpenMobileSearch = () => {
-    setMobileSearchOpen(true);
-  };
 
   const handleCloseMobileSearch = () => {
     setMobileSearchOpen(false);
@@ -58,9 +57,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             className="nav-hamburger-btn"
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => { setMobileSearchOpen(false); setSidebarOpen(true); }}
             title="Open Menu"
             aria-label="Open mobile navigation menu"
+            aria-expanded={sidebarOpen}
           >
             <Menu size={20} />
             {watchlistCount > 0 && <span className="hamburger-badge-dot" />}
@@ -69,7 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             className="nav-brand"
-            onClick={onGoHome}
+            onClick={() => { setMobileSearchOpen(false); onGoHome(); }}
             title="Go to home"
             aria-label="Mediastream home"
           >
@@ -149,6 +149,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
             title="Search movies & shows"
             aria-label="Toggle search input"
+            aria-expanded={mobileSearchOpen}
+            aria-controls={mobileSearchOpen ? 'mobile-nav-search' : undefined}
           >
             {mobileSearchOpen ? <X size={18} /> : <Search size={18} />}
           </button>
@@ -168,18 +170,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Full-Width Search Drawer */}
       {mobileSearchOpen && (
-        <div className="mobile-search-overlay fade-enter">
-          <div className="mobile-search-box">
+        <div className="mobile-search-overlay fade-enter" id="mobile-nav-search">
+          <form role="search" className="mobile-search-box" onSubmit={event => { event.preventDefault(); handleCloseMobileSearch(); }}>
             <Search size={18} className="mobile-search-icon" />
             <input
               ref={mobileInputRef}
-              type="text"
+              type="search"
+              enterKeyHint="search"
               className="mobile-search-input"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search movies, shows, actors..."
+              placeholder="Movies, shows, actors"
               aria-label="Search movies, TV shows, and actors"
               spellCheck={false}
+              onKeyDown={event => { if (event.key === 'Escape') handleCloseMobileSearch(); }}
             />
             {searchQuery.length > 0 && (
               <button
@@ -192,14 +196,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
             <button
-              type="button"
+              type="submit"
               className="mobile-search-action-btn close-btn"
-              onClick={handleCloseMobileSearch}
               aria-label="Close search bar"
             >
               <span>Done</span>
             </button>
-          </div>
+          </form>
         </div>
       )}
 

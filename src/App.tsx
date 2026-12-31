@@ -71,6 +71,7 @@ export const App: React.FC = () => {
 
   // Search state
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<MediaItem[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchPage, setSearchPage] = useState<number>(1);
@@ -651,6 +652,7 @@ export const App: React.FC = () => {
 
   // Navigate to Movie Details Page when clicking a media card
   const handleSelectMedia = (item: MediaItem) => {
+    setMobileSearchOpen(false);
     setSelectedMedia(item);
     setIsWatchView(false); // Opens Movie Details Page
     setSelectedPersonId(null);
@@ -874,6 +876,8 @@ export const App: React.FC = () => {
           }}
           onSearchClear={() => setSearchQuery('')}
           watchlistCount={watchlist.length}
+          mobileSearchOpen={mobileSearchOpen}
+          setMobileSearchOpen={setMobileSearchOpen}
           onOpenLegal={handleOpenLegal}
         />
       )}
@@ -1183,30 +1187,10 @@ export const App: React.FC = () => {
 
             {/* Mobile Fast Search Bar (Prominent on Mobile) */}
             <div className="mobile-home-search-wrap">
-              <div className="mobile-home-search-bar">
-                <Search size={17} className="mobile-home-search-icon" />
-                <input
-                  type="text"
-                  className="mobile-home-search-input"
-                  placeholder="Search 10,000+ movies & series..."
-                  aria-label="Search movies and TV shows"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  spellCheck={false}
-                />
-                {searchQuery.length > 0 ? (
-                  <button
-                    type="button"
-                    className="mobile-home-search-clear"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
-                  >
-                    <X size={15} />
-                  </button>
-                ) : (
-                  <span className="mobile-home-search-badge">14 Servers</span>
-                )}
-              </div>
+              <button type="button" className="mobile-home-search-bar mobile-home-search-trigger" onClick={() => setMobileSearchOpen(true)}>
+                <Search size={17} className="mobile-home-search-icon" aria-hidden="true" />
+                <span>Search movies and shows</span>
+              </button>
             </div>
 
             <div className="cinema-rows-container">

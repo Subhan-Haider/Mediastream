@@ -187,10 +187,10 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const episodesTrackRef = useRef<HTMLDivElement>(null);
 
   const scrollEpisodes = (direction: 'left' | 'right') => {
-    if (episodesTrackRef.current) {
-      const scrollAmount = direction === 'left' ? -650 : 650;
-      episodesTrackRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    }
+    const track = episodesTrackRef.current;
+    if (!track) return;
+    const scrollAmount = track.clientWidth * (direction === 'left' ? -1 : 1);
+    track.scrollBy({ left: scrollAmount, behavior: 'smooth' });
   };
 
   // Unreleased title states
@@ -1426,39 +1426,41 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                         : backdropUrl;
 
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={ep.id || `ep-${currentSeason}-${epNum}`}
                           className={`wp-episode-card ${isCurrent ? 'active' : ''}`}
+                          aria-current={isCurrent ? 'true' : undefined}
                           onClick={() => {
                             chooseEpisode(currentSeason, epNum);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                         >
-                          <div className="wp-episode-card-thumb-wrap">
+                          <span className="wp-episode-card-thumb-wrap">
                             <img
                               src={thumb || undefined}
-                              alt={epTitle}
+                              alt=""
                               className="wp-episode-card-img"
                               loading="lazy"
                             />
-                            <div className="wp-episode-card-gradient">
+                            <span className="wp-episode-card-gradient">
                               <span className="wp-episode-card-num">E{epNum}</span>
-                            </div>
+                            </span>
                             {isCurrent && (
-                              <div className="wp-episode-card-playing-badge">
+                              <span className="wp-episode-card-playing-badge">
                                 Playing
-                              </div>
+                              </span>
                             )}
-                          </div>
-                          <div className="wp-episode-card-info">
-                            <h4 className="wp-episode-card-title">
+                          </span>
+                          <span className="wp-episode-card-info">
+                            <span className="wp-episode-card-title">
                               {epTitle}
-                            </h4>
-                            <p className="wp-episode-card-desc">
+                            </span>
+                            <span className="wp-episode-card-desc">
                               {ep.overview || 'No overview available for this episode.'}
-                            </p>
-                          </div>
-                        </div>
+                            </span>
+                          </span>
+                        </button>
                       );
                     })}
                   </div>

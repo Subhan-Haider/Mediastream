@@ -30,13 +30,11 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
 }) => {
   // Prevent background scroll when sidebar is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.removeProperty('overflow');
-    }
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.removeProperty('overflow');
+      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen]);
 
@@ -77,7 +75,8 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
         <div className="mobile-sidebar-inner">
           {/* Top Header */}
           <div className="mobile-sidebar-header">
-            <div
+            <button
+              type="button"
               className="mobile-sidebar-brand"
               onClick={() => {
                 onGoHome();
@@ -85,7 +84,7 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
               }}
             >
               <BrandLogo size={32} showText />
-            </div>
+            </button>
 
             <button
               type="button"
