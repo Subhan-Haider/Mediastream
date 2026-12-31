@@ -39,6 +39,8 @@ import {
   clearPlayback,
 } from '../utils/playbackStorage';
 import { resilientFetchJson } from '../services/apiClient';
+import { createShareLink } from '../utils/shareLink';
+import { ShareLinkDialog } from './ShareLinkDialog';
 
 function useDraggableScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -181,6 +183,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const [adShieldEnabled, setAdShieldEnabled] = useState<boolean>(true);
   const [showShieldModal, setShowShieldModal] = useState<boolean>(false);
   const [showCastModal, setShowCastModal] = useState<boolean>(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [strictSandbox, setStrictSandbox] = useState<boolean>(false);
   const [mediaUnavailable, setMediaUnavailable] = useState<boolean>(false);
   const [seasonDetails, setSeasonDetails] = useState<any>(null);
@@ -520,6 +523,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setUnreleasedReleaseDate(null);
     setUnreleasedTrailerUrl(null);
     setIsPlayingTrailer(false);
+    setShareUrl(null);
 
     let isCurrentTitle = true;
     const type = item.mediaType || 'movie';
@@ -669,15 +673,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const isTv = item.mediaType === 'tv';
 
   const handleShare = () => {
-    const type = item.mediaType || 'movie';
-    const exp = Math.floor((Date.now() + 24 * 60 * 60 * 1000) / 1000); // 24h
-    const token = btoa(`${item.id}${exp}`).replace(/[^a-z0-9]/gi, '').slice(0, 6);
-    const tvParams = isTv ? `&s=${currentSeason}&e=${currentEpisode}` : '';
-    const shareUrl = `${window.location.origin}${window.location.pathname}#/watch/${type}/${item.id}?exp=${exp}&t=${token}${tvParams}`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareUrl);
-      showToast('🔗 Timed link copied! Valid for 24 hours', 'success');
-    }
+    setShareUrl(createShareLink({ id: item.id, type: item.mediaType, view: 'watch', season: currentSeason, episode: currentEpisode }));
   };
 
   const handleAutoFind = () => {
@@ -1839,6 +1835,8 @@ export const WatchPage: React.FC<WatchPageProps> = ({
           </div>
         </div>
       )}
+
+      {shareUrl && <ShareLinkDialog title={title} url={shareUrl} onClose={() => setShareUrl(null)} />}
 
       {/* Cast to TV & Big Screen Modal */}
       <CastModal

@@ -156,9 +156,13 @@ export const App: React.FC = () => {
 
   // ── Robust Hash URL Router ──────────────────────────────────
   const isInitialMount = useRef(true);
+  const loadingHashRef = useRef(false);
+  const hashRequestRef = useRef(0);
 
   // Helper to load media by ID and type from URL hash
   const loadMediaFromHash = (hash: string) => {
+    const requestId = ++hashRequestRef.current;
+    loadingHashRef.current = false;
     if (hash.startsWith('#/privacy')) {
       setLegalTab('privacy');
       setSelectedMedia(null);
@@ -250,11 +254,11 @@ export const App: React.FC = () => {
 
     if (!id) return;
 
-    // Check link expiration if exp parameter is present
-    if (queryString) {
-      const params = new URLSearchParams(queryString);
-      const exp = params.get('exp');
-      if (exp && Date.now() > parseInt(exp, 10) * 1000) {
+    const sharedParams = new URLSearchParams(queryString);
+    const expiration = sharedParams.get('exp');
+    if (expiration !== null) {
+      const expirationTime = Number(expiration);
+      if (!Number.isFinite(expirationTime) || Date.now() > expirationTime * 1000) {
         showToast('⏰ This share link has expired (24h limit)', 'warning');
         history.replaceState(null, '', window.location.pathname);
         setSelectedMedia(null);
@@ -263,9 +267,11 @@ export const App: React.FC = () => {
       }
     }
 
+    loadingHashRef.current = true;
     // Fetch full TMDB details for the title
     resilientFetchJson(`/api/title-details?id=${encodeURIComponent(id)}&type=${encodeURIComponent(mediaType)}`)
       .then((data) => {
+        if (requestId !== hashRequestRef.current || window.location.hash !== hash) return;
         if (data && (data.title || data.id)) {
           const item: MediaItem = {
             id: String(data.id || id),
@@ -280,12 +286,25 @@ export const App: React.FC = () => {
           setSelectedMedia(item);
           setIsWatchView(shouldWatch);
           setSelectedPersonId(null);
+          if (shouldWatch && mediaType === 'tv' && (sharedParams.has('s') || sharedParams.has('e'))) {
+            const positiveInteger = (value: string | null) => {
+              const number = Number(value);
+              return Number.isSafeInteger(number) && number > 0 ? number : 1;
+            };
+            setResumeConfig({ season: positiveInteger(sharedParams.get('s')), episode: positiveInteger(sharedParams.get('e')) });
+          } else if (expiration !== null) {
+            setResumeConfig(null);
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       })
       .catch((err) => {
+        if (requestId !== hashRequestRef.current) return;
         console.error('Error loading media from hash:', err);
         showToast('Could not load title details', 'warning');
+      })
+      .finally(() => {
+        if (requestId === hashRequestRef.current) loadingHashRef.current = false;
       });
   };
 
@@ -320,10 +339,11 @@ export const App: React.FC = () => {
         ? `#/watch/${type}/${selectedMedia.id}`
         : `#/movie/${type}/${selectedMedia.id}`;
 
-      if (window.location.hash !== targetHash) {
+      if (window.location.hash.split('?')[0] !== targetHash) {
         window.location.hash = targetHash;
       }
     } else {
+      if (loadingHashRef.current) return;
       if (
         window.location.hash.startsWith('#/watch/') ||
         window.location.hash.startsWith('#/movie/') ||

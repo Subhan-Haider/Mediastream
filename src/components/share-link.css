@@ -1,0 +1,37 @@
+.share-link-dialog {
+  width: min(440px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  background: #171613;
+  color: #f7f3ec;
+  border: 1px solid #ffffff24;
+  border-radius: 17px;
+  box-shadow: 0 24px 75px #0008;
+  overflow: auto;
+}
+.share-link-dialog::backdrop { background: #090807bf; backdrop-filter: blur(7px); }
+.share-link-card { padding: 25px; }
+.share-link-header { display: flex; align-items: center; gap: 13px; }
+.share-link-icon { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid #edcea04d; border-radius: 11px; background: #edcea013; color: #edcea0; }
+.share-link-heading { min-width: 0; flex: 1; }
+.share-link-heading > span { color: #edcea0; font-size: .68rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }
+.share-link-heading h2 { margin: 4px 0 0; color: #f7f3ec; font-size: 1.4rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.share-link-close { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; border: 1px solid #ffffff26; border-radius: 8px; color: #d3cbbf; background: #ffffff0b; cursor: pointer; }
+.share-link-close:hover { background: #ffffff1c; color: #f7f3ec; }
+.share-link-description { color: #bab3a8; margin: 19px 0 20px; font-size: .91rem; line-height: 1.55; }
+.share-link-label { display: block; color: #ddd4c7; font-size: .78rem; margin-bottom: 7px; font-weight: 600; }
+.share-link-field { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 9px 11px; background: #0f0e0c; border: 1px solid #ffffff25; border-radius: 8px; color: #edcea0; }
+.share-link-field:focus-within { border-color: #edcea0; box-shadow: 0 0 0 1px #edcea0; }
+.share-link-field svg { flex-shrink: 0; }
+.share-link-field input { width: 100%; min-width: 0; font-size: .8rem; color: #f7f3ec; background: transparent; border: 0; outline: none; }
+.share-link-field input:focus-visible { outline: none; }
+.share-link-actions { display: flex; gap: 9px; margin-top: 13px; }
+.share-link-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 15px; min-height: 44px; border-radius: 8px; font-size: .88rem; font-weight: 650; cursor: pointer; }
+.share-link-copy { flex: 1; color: #251a0e; background: #efd1a0; border: 1px solid transparent; }
+.share-link-copy:hover { background: #f6dfb7; }
+.share-link-native { color: #f7f3ec; background: #ffffff0b; border: 1px solid #ffffff25; }
+.share-link-native:hover { background: #ffffff1c; }
+.share-link-dialog button:focus-visible { outline: 2px solid #edcea0; outline-offset: 3px; }
+.share-link-status { font-size: .78rem; color: #c5bdaf; min-height: 16px; margin: 10px 0 0; }
+@media (max-width: 440px) { .share-link-card { padding: 19px; } .share-link-heading h2 { font-size: 1.25rem; } }

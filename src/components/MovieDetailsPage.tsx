@@ -22,6 +22,8 @@ import { MediaItem, TitleDetails } from '../types';
 import { SERVER_PROVIDERS } from '../constants';
 import { getSavedPlayback, formatPlaybackTime } from '../utils/playbackStorage';
 import { resilientFetchJson } from '../services/apiClient';
+import { createShareLink } from '../utils/shareLink';
+import { ShareLinkDialog } from './ShareLinkDialog';
 import '../detail-pages.css';
 
 interface MovieDetailsPageProps {
@@ -52,6 +54,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
   const [isLoadingDetails, setIsLoadingDetails] = useState(true);
   const [isWatched, setIsWatched] = useState(false);
   const [showTrailerModal, setShowTrailerModal] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [discoveredTrailerKey, setDiscoveredTrailerKey] = useState<string | null>(null);
   const [isSearchingTrailer, setIsSearchingTrailer] = useState<boolean>(false);
   const [posterLoadFailed, setPosterLoadFailed] = useState(false);
@@ -76,6 +79,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
     setCastCrewTab('cast');
     setDiscoveredTrailerKey(null);
     setShowTrailerModal(false);
+    setShareUrl(null);
 
     const type = item.mediaType || 'movie';
     resilientFetchJson(`/api/title-details?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}`)
@@ -155,14 +159,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
   const effectiveTrailerUrl = details?.trailerEmbedUrl || (effectiveTrailerKey ? `https://www.youtube-nocookie.com/embed/${effectiveTrailerKey}?autoplay=1&rel=0` : null);
 
   const handleShare = () => {
-    const type = item.mediaType || 'movie';
-    const exp = Math.floor((Date.now() + 24 * 60 * 60 * 1000) / 1000);
-    const token = btoa(`${item.id}${exp}`).replace(/[^a-z0-9]/gi, '').slice(0, 6);
-    const shareUrl = `${window.location.origin}${window.location.pathname}#/movie/${type}/${item.id}?exp=${exp}&t=${token}`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareUrl);
-      showToast('🔗 Share link copied! Valid for 24 hours', 'success');
-    }
+    setShareUrl(createShareLink({ id: item.id, type: item.mediaType, view: 'movie' }));
   };
 
   const scrollTrack = (trackRef: React.RefObject<HTMLDivElement | null>, direction: 'left' | 'right') => {
@@ -214,6 +211,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                 className="mdp-action-btn"
                 onClick={handleShare}
                 title="Share this title"
+                aria-haspopup="dialog"
               >
                 <Share2 size={15} />
                 <span>Share</span>
@@ -669,6 +667,8 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
           </div>,
           document.body
         )}
+
+      {shareUrl && <ShareLinkDialog title={title} url={shareUrl} onClose={() => setShareUrl(null)} />}
 
       <div style={{ height: '80px' }} />
     </div>
