@@ -38,6 +38,7 @@ import {
   clearPlayback,
 } from '../utils/playbackStorage';
 import { resilientFetchJson } from '../services/apiClient';
+import { canAutoSelectProvider } from '../services/providerSelection.js';
 import { createShareLink } from '../utils/shareLink';
 import { ShareLinkDialog } from './ShareLinkDialog';
 import './watch-room.css';
@@ -315,8 +316,14 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setIsAutoSearching(false);
   };
 
+  const keepPositionForServerSwitch = () => {
+    setEmbedStartTime(playbackTime);
+    setIsResumed(playbackTime > 5);
+  };
+
   const chooseManualServer = (key: string) => {
     cancelServerSearch();
+    keepPositionForServerSwitch();
     setAutoSelectedInfo(null);
     setEmbedImdbId(details?.imdbId || item.imdbId || null);
     const next = new Set(failedServersRef.current);
@@ -392,7 +399,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
       }
     };
 
-    const eligible = (key: string) => SERVER_PROVIDERS.some((provider) => provider.key === key) &&
+    const eligible = (key: string) => canAutoSelectProvider(key) && SERVER_PROVIDERS.some((provider) => provider.key === key) &&
       !excluded.has(key) && !failedServersRef.current.has(key);
     let selected = false;
     let reportedHealth: Record<string, ServerHealth> = {};
@@ -446,7 +453,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
               status: server.working ? server.status : server.statusCode === 0 || server.status === 'unknown' ? 'unknown' : 'offline',
               working: server.working,
             };
-            if (server.working) reachable.push(server);
+            if (server.working && canAutoSelectProvider(server.key)) reachable.push(server);
           }
           reachable.sort((a, b) => {
             if (a.key === report.recommendedServerKey) return -1;
@@ -631,13 +638,14 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   // Auto-failover logic when a server is marked as failed
   useEffect(() => {
     if (!isChoosingServer && mediaUnavailable && failedServers.has(activeServerKey)) {
-      const availableProviders = SERVER_PROVIDERS.filter(p => !failedServers.has(p.key) && serverPings[p.key]?.status !== 'offline');
+      const availableProviders = SERVER_PROVIDERS.filter(p => canAutoSelectProvider(p.key) && !failedServers.has(p.key) && serverPings[p.key]?.status !== 'offline');
       if (availableProviders.length > 0) {
         const nextVerified = verifiedWorkingServers.find(k => availableProviders.some(provider => provider.key === k));
         const nextKey = nextVerified || availableProviders[0].key;
         const nextProvider = SERVER_PROVIDERS.find(p => p.key === nextKey);
 
         showToast(`⚠️ Stream failed. Auto-switching to: ${nextProvider?.name || nextKey}`, 'warning');
+        keepPositionForServerSwitch();
         selectServer(nextKey, true);
         setAutoSelectedInfo(null);
         setMediaUnavailable(false);
@@ -669,15 +677,16 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   };
 
   const handleAutoFind = () => {
-    if (mediaUnavailable && SERVER_PROVIDERS.every((provider) => failedServersRef.current.has(provider.key) || serverPings[provider.key]?.status === 'offline')) {
+    if (mediaUnavailable && SERVER_PROVIDERS.every((provider) => !canAutoSelectProvider(provider.key) || failedServersRef.current.has(provider.key) || serverPings[provider.key]?.status === 'offline')) {
       updateFailedServers(new Set());
     }
+    keepPositionForServerSwitch();
     setIsPlayerStarted(true);
     fastAutoConnectWorkingServer(imdbId, false, currentSeason, currentEpisode, true, true);
   };
 
   const handleNextServer = () => {
-    const availableProviders = SERVER_PROVIDERS.filter(p => p.key !== activeServerKey && !failedServers.has(p.key));
+    const availableProviders = SERVER_PROVIDERS.filter(p => canAutoSelectProvider(p.key) && p.key !== activeServerKey && !failedServers.has(p.key));
     if (availableProviders.length === 0) {
       showToast('No other servers available.', 'info');
       return;
@@ -811,13 +820,30 @@ export const WatchPage: React.FC<WatchPageProps> = ({
 
   const startPlayback = (resume = true) => {
     const position = resume ? playbackTime : 0;
-    if (!resume) clearPlayback(item.id, currentSeason, currentEpisode);
+    if (!resume) {
+      clearPlayback(item.id, currentSeason, currentEpisode);
+      onRecordHistory?.(currentSeason, currentEpisode, 0);
+    }
     setPlaybackTime(position);
     setEmbedStartTime(position);
     setIsResumed(position > 5);
     setIsPlayerStarted(true);
     setIsEmbedLoading(true);
     fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
+  };
+
+  const chooseEpisode = (season: number, episode: number) => {
+    const saved = getSavedPlayback(item.id, season, episode);
+    const position = saved?.currentTime ?? 0;
+    setCurrentSeason(season);
+    setCurrentEpisode(episode);
+    setPlaybackTime(position);
+    setEmbedStartTime(position);
+    setIsResumed(position > 5);
+    setIsPlayerPositionSynced(false);
+    updateFailedServers(new Set());
+    onRecordHistory?.(season, episode, position, saved?.duration);
+    fastAutoConnectWorkingServer(imdbId, false, season, episode);
   };
 
   const closeMoreTools = () => {
@@ -1140,7 +1166,10 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 <select id="watch-server" value={activeServerKey} onChange={event => chooseManualServer(event.target.value)}>
                   {SERVER_PROVIDERS.map(provider => {
                     const ping = serverPings[provider.key];
-                    const status = ping?.status === 'offline' ? ' · Offline' : ping && ping.status !== 'unknown' ? ` · ${ping.latency}ms` : '';
+                    let status = '';
+                    if (ping?.status === 'offline') status = ' · Unavailable';
+                    else if (!canAutoSelectProvider(provider.key)) status = ' · Manual only';
+                    else if (ping && ping.status !== 'unknown') status = ` · ${ping.latency}ms`;
                     return <option key={provider.key} value={provider.key}>{provider.name}{status}</option>;
                   })}
                 </select>
@@ -1266,15 +1295,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                       key={s.seasonNumber}
                       type="button"
                       className={`wp-season-pill ${currentSeason === s.seasonNumber ? 'active' : ''}`}
-                      onClick={() => {
-                        setCurrentSeason(s.seasonNumber);
-                        setCurrentEpisode(1);
-                        setIsEmbedLoading(true);
-                        updateFailedServers(new Set());
-                        if (onRecordHistory) onRecordHistory(s.seasonNumber, 1);
-                        // Trigger fast auto connect for the new season/episode
-                        fastAutoConnectWorkingServer(imdbId, false, s.seasonNumber, 1);
-                      }}
+                      onClick={() => chooseEpisode(s.seasonNumber, 1)}
                     >
                       {s.name}
                     </button>
@@ -1289,14 +1310,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                     type="button"
                     className="wp-ep-arrow"
                     disabled={currentEpisode <= 1}
-                    onClick={() => {
-                      const p = Math.max(1, currentEpisode - 1);
-                      setCurrentEpisode(p);
-                      setIsEmbedLoading(true);
-                      updateFailedServers(new Set());
-                      if (onRecordHistory) onRecordHistory(currentSeason, p);
-                      fastAutoConnectWorkingServer(imdbId, false, currentSeason, p);
-                    }}
+                    onClick={() => chooseEpisode(currentSeason, currentEpisode - 1)}
                   >
                     <ChevronLeft size={15} />
                   </button>
@@ -1305,14 +1319,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                     type="button"
                     className="wp-ep-arrow"
                     disabled={currentEpisode >= maxEpisodes}
-                    onClick={() => {
-                      const n = Math.min(maxEpisodes, currentEpisode + 1);
-                      setCurrentEpisode(n);
-                      setIsEmbedLoading(true);
-                      updateFailedServers(new Set());
-                      if (onRecordHistory) onRecordHistory(currentSeason, n);
-                      fastAutoConnectWorkingServer(imdbId, false, currentSeason, n);
-                    }}
+                    onClick={() => chooseEpisode(currentSeason, currentEpisode + 1)}
                   >
                     <ChevronRight size={15} />
                   </button>
@@ -1398,11 +1405,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                           key={ep.id || `ep-${currentSeason}-${epNum}`}
                           className={`wp-episode-card ${isCurrent ? 'active' : ''}`}
                           onClick={() => {
-                            setCurrentEpisode(epNum);
-                            setIsEmbedLoading(true);
-                            updateFailedServers(new Set());
-                            if (onRecordHistory) onRecordHistory(currentSeason, epNum);
-                            fastAutoConnectWorkingServer(imdbId, false, currentSeason, epNum);
+                            chooseEpisode(currentSeason, epNum);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                         >

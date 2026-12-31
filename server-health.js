@@ -8,6 +8,18 @@ const unavailableMessages = [
   /404 not found/i,
 ];
 
+function blocksCrossOriginEmbedding(headers) {
+  const policies = headers.get('content-security-policy') || '';
+  const ancestors = policies.split(',').flatMap(policy => {
+    const directive = policy.split(';').find(part => /^\s*frame-ancestors(?:\s|$)/i.test(part));
+    return directive ? [directive.trim().split(/\s+/).slice(1)] : [];
+  });
+  if (ancestors.length) {
+    return ancestors.some(sources => sources.every(source => /^'(none|self)'$/i.test(source)));
+  }
+  return /^(deny|sameorigin)$/i.test(headers.get('x-frame-options')?.trim() || '');
+}
+
 export async function probeEmbed(server, url, { timeout, userAgent, fetchImpl = fetch }) {
   const start = Date.now();
   const result = (status, statusCode, working = false) => ({
@@ -29,6 +41,10 @@ export async function probeEmbed(server, url, { timeout, userAgent, fetchImpl = 
     // establish whether a browser can use the provider.
     if (response.status === 404 || response.status === 410) return result('offline', response.status);
     if (!response.ok) return result('unknown', response.status);
+    if (blocksCrossOriginEmbedding(response.headers)) {
+      await response.body?.cancel();
+      return result('offline', response.status);
+    }
 
     const body = await response.text();
     if (!body.trim()) return result('unknown', response.status);

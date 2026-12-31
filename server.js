@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { probeEmbed } from './server-health.js';
+import { canAutoSelectProvider } from './src/services/providerSelection.js';
 import { getSearchCandidates, rankTitleMatches, titleMatchScore } from './src/services/titleMatching.js';
 import { fileURLToPath } from 'url';
 
@@ -1589,7 +1590,6 @@ const FAST_CANDIDATE_SERVERS = [
   { key: 'vidfast', name: 'VidFast', priority: 3 },
   { key: '2embed', name: '2Embed', priority: 4 },
   { key: 'vidlink', name: 'VidLink', priority: 5 },
-  { key: 'vidsrcfyi', name: 'VidSrc.fyi', priority: 6 },
 ];
 
 app.get('/api/fast-server', async (req, res) => {
@@ -1621,7 +1621,7 @@ app.get('/api/fast-server', async (req, res) => {
   const fullCacheKey = `srv_check_${type}_${id}_${imdbId || ''}_s${season}_e${episode}`;
   if (req.query.refresh !== '1' && serverCheckCache.has(fullCacheKey)) {
     const cached = serverCheckCache.get(fullCacheKey);
-    if (Date.now() - cached.timestamp < SERVER_CHECK_TTL && cached.data.recommendedServerKey && !excluded.has(cached.data.recommendedServerKey)) {
+    if (Date.now() - cached.timestamp < SERVER_CHECK_TTL && cached.data.recommendedServerKey && canAutoSelectProvider(cached.data.recommendedServerKey) && !excluded.has(cached.data.recommendedServerKey)) {
       return res.json({
         key: cached.data.recommendedServerKey,
         name: cached.data.recommendedServerName,
@@ -1710,7 +1710,7 @@ app.get('/api/check-servers', async (req, res) => {
   });
 
   const results = await Promise.all(testPromises);
-  const workingServers = results.filter((r) => r.working);
+  const workingServers = results.filter((r) => r.working && canAutoSelectProvider(r.key));
 
   // Reliability weight: prefer multi-source providers (vidsrc.mov, multiembed with 15+ mirrors, videasy)
   const reliabilityWeight = {

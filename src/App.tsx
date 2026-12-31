@@ -18,6 +18,7 @@ import { POPULAR_SUGGESTIONS } from './constants';
 import { resilientFetchJson, fetchStreamingMovies } from './services/apiClient';
 import { rankTitleMatches } from './services/titleMatching.js';
 import { getPersonalizedRecommendations, PersonalizedRecommendations } from './services/recommendationEngine';
+import { clearPlayback } from './utils/playbackStorage';
 
 const BrowsePage = React.lazy(() => import('./components/BrowsePage').then((module) => ({ default: module.BrowsePage })));
 const PlayerModal = React.lazy(() => import('./components/PlayerModal').then((module) => ({ default: module.PlayerModal })));
@@ -656,21 +657,16 @@ export const App: React.FC = () => {
   };
 
   // Switch to the dedicated Cinema Watch Page when clicking Watch Now
-  const handleStartWatch = (item?: MediaItem, resumeTime?: number) => {
+  const handleStartWatch = (item?: MediaItem, resumeTime?: number, season = 1, episode = 1) => {
     const targetItem = item || selectedMedia;
     if (item) {
       setSelectedMedia(item);
     }
     if (targetItem) {
-      handleRecordHistory(targetItem);
+      if (resumeTime === 0) clearPlayback(targetItem.id, season, episode);
+      handleRecordHistory(targetItem, season, episode, resumeTime);
     }
-    if (resumeTime !== undefined) {
-      setResumeConfig((prev) => ({
-        season: prev?.season || 1,
-        episode: prev?.episode || 1,
-        currentTime: resumeTime,
-      }));
-    }
+    setResumeConfig({ season, episode, currentTime: resumeTime });
     setIsWatchView(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -935,7 +931,8 @@ export const App: React.FC = () => {
               item={selectedMedia}
               onBack={handleBackToHome}
               onWatch={() => handleStartWatch(selectedMedia)}
-              onResumeWatch={(time) => handleStartWatch(selectedMedia, time)}
+              watchHistory={continueWatching.find(entry => String(entry.id) === String(selectedMedia.id) && entry.mediaType === selectedMedia.mediaType)}
+              onResumeWatch={(time, season, episode) => handleStartWatch(selectedMedia, time, season, episode)}
               onSelectMedia={handleSelectMedia}
               isFavorite={isFavorite}
               onToggleFavorite={handleToggleFavorite}

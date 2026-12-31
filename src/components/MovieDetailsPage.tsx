@@ -18,7 +18,7 @@ import {
   Clock,
   Loader2,
 } from 'lucide-react';
-import { MediaItem, TitleDetails } from '../types';
+import { ContinueWatchingItem, MediaItem, TitleDetails } from '../types';
 import { SERVER_PROVIDERS } from '../constants';
 import { getSavedPlayback, formatPlaybackTime } from '../utils/playbackStorage';
 import { resilientFetchJson } from '../services/apiClient';
@@ -30,7 +30,8 @@ interface MovieDetailsPageProps {
   item: MediaItem;
   onBack: () => void;
   onWatch: () => void;
-  onResumeWatch?: (time: number) => void;
+  watchHistory?: ContinueWatchingItem;
+  onResumeWatch: (time: number, season: number, episode: number) => void;
   onSelectMedia: (item: MediaItem) => void;
   isFavorite: (id: string) => boolean;
   onToggleFavorite: (item: MediaItem) => void;
@@ -42,6 +43,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
   item,
   onBack,
   onWatch,
+  watchHistory,
   onResumeWatch,
   onSelectMedia,
   isFavorite,
@@ -49,7 +51,9 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
   showToast,
   onSelectPerson,
 }) => {
-  const savedPlayback = getSavedPlayback(item.id, 1, 1);
+  const resumeSeason = item.mediaType === 'tv' ? watchHistory?.season || 1 : 1;
+  const resumeEpisode = item.mediaType === 'tv' ? watchHistory?.episode || 1 : 1;
+  const resumeTime = getSavedPlayback(item.id, resumeSeason, resumeEpisode)?.currentTime ?? watchHistory?.currentTime ?? 0;
   const [details, setDetails] = useState<TitleDetails | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(true);
   const [isWatched, setIsWatched] = useState(false);
@@ -295,28 +299,21 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
           <div className="wp-info-panel">
             {/* Primary Action Buttons */}
             <div className="wp-cta-row">
-              {savedPlayback && savedPlayback.currentTime > 15 ? (
+              {resumeTime > 15 ? (
                 <>
                   <button
                     type="button"
                     className="wp-btn-play wp-btn-play--resume"
-                    onClick={() => {
-                      if (onResumeWatch) {
-                        onResumeWatch(savedPlayback.currentTime);
-                      } else {
-                        onWatch();
-                      }
-                    }}
-                    title={`Resume playback from ${formatPlaybackTime(savedPlayback.currentTime)} (${savedPlayback.progress}%)`}
+                    onClick={() => onResumeWatch(resumeTime, resumeSeason, resumeEpisode)}
                   >
                     <Play size={20} fill="currentColor" />
-                    <span>Resume from {formatPlaybackTime(savedPlayback.currentTime)}</span>
+                    <span>Resume from {formatPlaybackTime(resumeTime)}</span>
                   </button>
 
                   <button
                     type="button"
                     className="wp-btn-secondary"
-                    onClick={onWatch}
+                    onClick={() => onResumeWatch(0, resumeSeason, resumeEpisode)}
                     title="Start from beginning (0:00)"
                   >
                     <RotateCcw size={16} />
