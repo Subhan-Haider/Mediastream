@@ -332,3 +332,116 @@
   :is(.title-detail-page, .cast-profile-page) .wp-hero-content { padding-inline: 11px !important; }
   .title-detail-page .wp-cta-secondary-row { grid-template-columns: repeat(2, 1fr) !important; }
 }
+/* The trailer uses a cinema frame in either application theme. */
+.premium-trailer.wp-trailer-backdrop {
+  width: 100% !important;
+  height: 100dvh !important;
+  padding: 16px !important;
+  background: radial-gradient(ellipse at 50% 50%, #30271ee0 0%, #080807ed 70%) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+.premium-trailer .wp-trailer-dialog {
+  width: min(100%, 1080px, calc((100dvh - 180px) * 1.7778)) !important;
+  max-width: 1080px !important;
+  max-height: calc(100dvh - 32px) !important;
+  background: #161513 !important;
+  color: #f7f3ec;
+  border: 1px solid rgba(255, 255, 255, .16) !important;
+  border-radius: 17px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  box-shadow: 0 26px 85px #0009, 0 0 50px #b48e5420 !important;
+  scrollbar-width: thin;
+}
+
+.premium-trailer .wp-trailer-header {
+  gap: 16px;
+  padding: 17px 21px;
+  background: #161513 !important;
+  border-bottom: 0 !important;
+  flex-shrink: 0;
+}
+
+.premium-trailer .wp-trailer-header-left { gap: 13px; min-width: 0; }
+.premium-trailer .wp-trailer-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #edcea0;
+  background: #edcea012;
+  border: 1px solid #edcea038;
+  border-radius: 10px;
+}
+.premium-trailer .wp-trailer-heading { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.premium-trailer .wp-trailer-eyebrow { color: #edcea0; font-size: .65rem; font-weight: 650; letter-spacing: .145em; text-transform: uppercase; line-height: 1.2; }
+.premium-trailer .wp-trailer-title {
+  font-family: 'Outfit', sans-serif;
+  color: #f7f3ec !important;
+  font-size: clamp(1.25rem, 2.3vw, 1.7rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.premium-trailer .wp-trailer-close {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #ffffff0b !important;
+  border: 1px solid #ffffff20 !important;
+  color: #e8e1d7 !important;
+  transform: none !important;
+}
+.premium-trailer .wp-trailer-close:hover { background: #ffffff18 !important; border-color: #edcea06b !important; color: #edcea0 !important; }
+.premium-trailer :is(.wp-trailer-close, .wp-trailer-watch-btn):focus-visible { outline: 2px solid #edcea0; outline-offset: 3px; }
+.premium-trailer .wp-trailer-screen { padding: 0 12px; flex-shrink: 0; }
+.premium-trailer .wp-trailer-frame-wrap { width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; border: 1px solid #ffffff15; background: #050505; }
+.premium-trailer .wp-trailer-iframe { display: block; border: 0; width: 100%; height: 100%; }
+.premium-trailer :is(.wp-trailer-loading, .wp-trailer-no-video) { background: #0e0d0b !important; color: #d1c9bc !important; min-height: 0; padding: 20px; gap: 10px; }
+.premium-trailer :is(.wp-trailer-loading, .wp-trailer-no-video) svg { color: #edcea0; }
+.premium-trailer .wp-trailer-no-video h3 { color: #f7f3ec; font-size: 1.2rem; font-weight: 600; margin: 0; }
+.premium-trailer .wp-trailer-no-video p { color: #c7bfb2 !important; max-width: 340px; margin: 0; font-size: .88rem; }
+.premium-trailer .wp-trailer-footer { padding: 15px 21px; gap: 15px; flex-shrink: 0; background: #161513 !important; border-top: 0 !important; }
+.premium-trailer .wp-trailer-hint { color: #bdb6aa !important; display: flex; align-items: center; gap: 7px; font-size: .82rem; font-weight: 500; }
+.premium-trailer .wp-trailer-hint svg { color: #edcea0; flex-shrink: 0; }
+.premium-trailer .wp-trailer-watch-btn {
+  background: #efd1a0 !important;
+  color: #251a0e !important;
+  font-size: .88rem;
+  font-weight: 650;
+  padding: 11px 17px;
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  box-shadow: none !important;
+  justify-content: center;
+  text-decoration: none;
+}
+.premium-trailer .wp-trailer-watch-btn:hover { background: #f6dfb7 !important; transform: translateY(-1px); box-shadow: none !important; }
+
+@media (max-width: 600px) {
+  .premium-trailer.wp-trailer-backdrop { padding: 12px !important; }
+  .premium-trailer .wp-trailer-dialog { width: 100% !important; max-height: calc(100dvh - 24px) !important; border-radius: 13px !important; }
+  .premium-trailer .wp-trailer-header { padding: 14px 13px; gap: 9px; }
+  .premium-trailer .wp-trailer-header-left { gap: 9px; }
+  .premium-trailer .wp-trailer-icon { width: 36px; height: 36px; }
+  .premium-trailer .wp-trailer-icon svg { width: 18px; }
+  .premium-trailer .wp-trailer-title { font-size: 1.22rem; }
+  .premium-trailer .wp-trailer-close { width: 36px; height: 36px; }
+  .premium-trailer .wp-trailer-screen { padding: 0 8px; }
+  .premium-trailer .wp-trailer-frame-wrap { border-radius: 7px; }
+  .premium-trailer .wp-trailer-frame-wrap:has(.wp-trailer-no-video) { aspect-ratio: auto; min-height: 220px; }
+  .premium-trailer .wp-trailer-no-video { padding: 18px 12px; gap: 7px; }
+  .premium-trailer .wp-trailer-no-video h3 { font-size: 1rem; }
+  .premium-trailer .wp-trailer-no-video p { font-size: .78rem; }
+  .premium-trailer .wp-trailer-footer { padding: 13px; gap: 10px; }
+  .premium-trailer .wp-trailer-hint { font-size: .74rem; }
+  .premium-trailer .wp-trailer-watch-btn { padding: 10px; font-size: .79rem; min-height: 40px; }
+}

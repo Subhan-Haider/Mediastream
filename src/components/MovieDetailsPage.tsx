@@ -62,6 +62,8 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
 
   const castTrackRef = useRef<HTMLDivElement | null>(null);
   const similarTrackRef = useRef<HTMLDivElement | null>(null);
+  const trailerDialogRef = useRef<HTMLDivElement | null>(null);
+  const trailerCloseRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -73,6 +75,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
     setFailedSimilarIds(new Set());
     setCastCrewTab('cast');
     setDiscoveredTrailerKey(null);
+    setShowTrailerModal(false);
 
     const type = item.mediaType || 'movie';
     resilientFetchJson(`/api/title-details?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}`)
@@ -87,6 +90,43 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
   }, [item.id, item.mediaType]);
 
   const isTv = item.mediaType === 'tv';
+
+  useEffect(() => {
+    if (!showTrailerModal) return;
+
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = requestAnimationFrame(() => trailerCloseRef.current?.focus({ preventScroll: true }));
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowTrailerModal(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusable = trailerDialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], iframe');
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [showTrailerModal]);
 
   // Fallback direct discovery of trailer if not already in details
   useEffect(() => {
@@ -554,31 +594,34 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="wp-trailer-backdrop"
+            className="wp-trailer-backdrop premium-trailer"
             onClick={() => setShowTrailerModal(false)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${title} Official Trailer`}
           >
-            <div className="wp-trailer-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="wp-trailer-dialog" ref={trailerDialogRef} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="trailer-dialog-title">
               <div className="wp-trailer-header">
                 <div className="wp-trailer-header-left">
-                  <Film size={18} color="#f59e0b" />
-                  <h4 className="wp-trailer-title">{title} - Official Trailer</h4>
+                  <div className="wp-trailer-icon" aria-hidden="true"><Film size={21} /></div>
+                  <div className="wp-trailer-heading">
+                    <span className="wp-trailer-eyebrow">Official trailer</span>
+                    <h2 id="trailer-dialog-title" className="wp-trailer-title">{title}</h2>
+                  </div>
                 </div>
                 <button
                   type="button"
+                  ref={trailerCloseRef}
                   className="wp-trailer-close"
                   onClick={() => setShowTrailerModal(false)}
                   title="Close Trailer"
+                  aria-label="Close trailer"
                 >
                   <X size={18} />
                 </button>
               </div>
-              <div className="wp-trailer-frame-wrap">
+              <div className="wp-trailer-screen">
+                <div className="wp-trailer-frame-wrap">
                 {isSearchingTrailer ? (
-                  <div className="wp-trailer-loading">
-                    <Loader2 size={36} className="spin-icon" color="#f59e0b" />
+                  <div className="wp-trailer-loading" role="status">
+                    <Loader2 size={36} className="spin-icon" />
                     <span>Locating official trailer…</span>
                   </div>
                 ) : effectiveTrailerUrl ? (
@@ -591,25 +634,25 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                   />
                 ) : (
                   <div className="wp-trailer-no-video">
-                    <Film size={40} color="#f59e0b" style={{ opacity: 0.8, marginBottom: '8px' }} />
-                    <h5 style={{ fontSize: '1.05rem', margin: '0 0 6px 0' }}>Trailer Preview Unavailable</h5>
-                    <p style={{ fontSize: '0.88rem', maxWidth: '380px', margin: '0 0 16px 0' }}>
-                      An official embedded trailer is not provided by the studio for this title.
+                    <Film size={32} aria-hidden="true" />
+                    <h3>Trailer unavailable</h3>
+                    <p>
+                      An embedded trailer is currently unavailable for this title.
                     </p>
                     <a
                       href={`https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' official trailer')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="wp-trailer-watch-btn"
-                      style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                     >
                       <span>Search on YouTube ↗</span>
                     </a>
                   </div>
                 )}
+                </div>
               </div>
               <div className="wp-trailer-footer">
-                <span className="wp-trailer-hint">HD Preview • Stream Available on 14 Fast Servers</span>
+                <span className="wp-trailer-hint"><Info size={15} /> {SERVER_PROVIDERS.length} server options</span>
                 <button
                   type="button"
                   className="wp-trailer-watch-btn"
@@ -618,7 +661,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                     onWatch();
                   }}
                 >
-                  <Play size={16} fill="white" />
+                  <Play size={16} fill="currentColor" />
                   <span>Watch Full {isTv ? 'Show' : 'Movie'}</span>
                 </button>
               </div>
