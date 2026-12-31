@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Tv, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
+import { Tv, RotateCcw, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
 import { SERVER_PROVIDERS, buildServerUrl } from '../constants';
 
 interface TvMediaState {
@@ -13,7 +13,12 @@ interface TvMediaState {
   time?: number;
 }
 
-export const TvRoomPage: React.FC = () => {
+interface TvRoomPageProps {
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+}
+
+export const TvRoomPage: React.FC<TvRoomPageProps> = ({ theme, onToggleTheme }) => {
   const [tvCode, setTvCode] = useState<string>('');
   const [pairingUnavailable, setPairingUnavailable] = useState(false);
   const [currentMedia, setCurrentMedia] = useState<TvMediaState | null>(null);
@@ -105,6 +110,9 @@ export const TvRoomPage: React.FC = () => {
   };
 
   const visibleServers = SERVER_PROVIDERS.filter((server, index) => index < 10 || server.key === activeServerKey);
+  const pairingStatus = pairingUnavailable ? 'reconnecting' : tvCode ? 'ready' : 'connecting';
+  const visibleCode = pairingStatus === 'ready' ? tvCode : '';
+  const themeLabel = theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
 
   // URL for player
   const currentStreamUrl = currentMedia
@@ -198,46 +206,37 @@ export const TvRoomPage: React.FC = () => {
       ) : (
         /* ── VIEW 2: TV STANDBY & PAIRING SCREEN ── */
         <div className="tv-standby-screen">
-          <div className="tv-ambient-glow" />
-
-          <div className="tv-standby-header">
+          <header className="tv-standby-header">
             <div className="tv-brand-pill">
-              <Tv size={26} color="#38bdf8" />
+              <span className="tv-brand-icon"><Tv size={22} aria-hidden="true" /></span>
               <span className="tv-brand-text-lg">
-                Media<span style={{ color: '#38bdf8' }}>stream</span> TV
+                Media<span>stream</span> TV
               </span>
             </div>
-            <div className="tv-status-badge">
-              <span className="tv-pulse-green-dot" />
-              <span>{pairingUnavailable ? 'Reconnecting' : tvCode ? 'Ready for casting' : 'Connecting'}</span>
+            <div className="tv-standby-actions">
+              <div className="tv-status-badge" data-status={pairingStatus} role="status">
+                <span className="tv-status-dot" aria-hidden="true" />
+                <span>{pairingUnavailable ? 'Reconnecting' : tvCode ? 'Ready to cast' : 'Connecting'}</span>
+              </div>
+              <button className="tv-theme-toggle" type="button" onClick={onToggleTheme} aria-label={themeLabel} title={themeLabel}>
+                {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
+              </button>
             </div>
-          </div>
+          </header>
 
-          <div className="tv-standby-hero">
-            <h1 className="tv-hero-headline">Pair this TV</h1>
-            <p className="tv-hero-sub">
-              Open <strong>Cast to TV</strong> on your phone or computer.
-            </p>
-
-            <div className="tv-pairing-cards-container" style={{ justifyContent: 'center' }}>
-              {/* Central TV Code Card */}
-              <div className="tv-code-card" style={{ maxWidth: '540px', width: '100%' }}>
-                <span className="tv-card-step">TV PAIRING CODE</span>
-                <span className="tv-card-instruction">
-                  Enter this six-digit code in the Cast to TV window.
-                </span>
-                <div className="tv-digit-boxes" role="status" aria-label={tvCode ? `TV pairing code ${tvCode.split('').join(' ')}` : 'Getting TV pairing code'}>
-                  {(tvCode || '------').split('').map((digit, index) => (
-                    <span key={index} className="tv-digit-box" aria-hidden="true">{digit}</span>
-                  ))}
-                </div>
-                <span className="tv-card-footnote">
-                  {pairingUnavailable ? 'Connection interrupted. Retrying...' : 'Keep this screen open while pairing.'}
-                </span>
+          <section className="tv-standby-hero" aria-labelledby="tv-pairing-heading">
+            <h1 className="tv-hero-headline" id="tv-pairing-heading">Pair this TV</h1>
+            <p className="tv-hero-sub">Open <strong>Cast to TV</strong> on your phone or computer and enter this code.</p>
+            <div className="tv-code-card">
+              <span className="tv-card-step">Pairing code</span>
+              <div className="tv-digit-boxes" role="status" data-waiting={!visibleCode} aria-label={visibleCode ? `TV pairing code ${visibleCode.split('').join(' ')}` : 'Waiting for a pairing code'}>
+                {(visibleCode || '------').split('').map((digit, index) => (
+                  <span key={index} className="tv-digit-box" aria-hidden="true">{digit}</span>
+                ))}
               </div>
             </div>
-
-          </div>
+            <p className="tv-card-footnote">{pairingUnavailable ? 'Connection interrupted. Retrying…' : 'Keep this screen open while pairing.'}</p>
+          </section>
         </div>
       )}
     </div>

@@ -60,7 +60,9 @@ const HOME_MOVIE_COLLECTIONS = [
 export const App: React.FC = () => {
   // Theme state
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return (localStorage.getItem(THEME_KEY) as 'dark' | 'light') || 'dark';
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+    return /^#(?:\/tv(?:\?|$)|tv$)/.test(window.location.hash) || /^\/tv\/?$/.test(window.location.pathname) ? 'light' : 'dark';
   });
 
   // Navigation tab: 'home' | 'movies' | 'tv' | 'watchlist'
@@ -879,7 +881,7 @@ export const App: React.FC = () => {
       <main className={`cinematic-main-content ${selectedMedia || selectedPersonId || legalTab || isTvRoom ? 'cinematic-main-content--fullbleed cinematic-main-content--watch' : ''}`}>
         <React.Suspense fallback={<div className="state-box route-loading" role="status"><Loader2 size={28} className="spinner-icon" /> Loading…</div>}>
         {isTvRoom ? (
-          <TvRoomPage />
+          <TvRoomPage theme={theme} onToggleTheme={toggleTheme} />
         ) : legalTab ? (
           <LegalPage
             activeTab={legalTab}
