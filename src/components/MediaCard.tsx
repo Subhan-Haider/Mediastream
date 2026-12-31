@@ -22,7 +22,19 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   const posterSrc = !imgFailed ? (item.poster || item.backdrop) : null;
 
   return (
-    <div className="clean-media-card" onClick={() => onPlay(item)}>
+    <div
+      className="clean-media-card"
+      tabIndex={0}
+      role="button"
+      aria-label={`Watch ${item.title}`}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          onPlay(item);
+        }
+      }}
+      onClick={() => onPlay(item)}
+    >
       <div className="card-poster-container">
         {posterSrc ? (
           <img
@@ -62,7 +74,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           }}
           title={isFavorite ? 'Remove from Watchlist' : 'Add to Watchlist'}
         >
-          <Heart size={15} fill={isFavorite ? '#ec4899' : 'none'} />
+          <Heart size={15} fill={isFavorite ? 'currentColor' : 'none'} />
         </button>
 
         {/* Rank Number Badge for Trending Row */}
@@ -87,7 +99,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           {item.title}
         </h4>
         <div className="card-sub-meta">
-          <span>{item.year || '2025'}</span>
+          {item.year && <span>{item.year}</span>}
           <span className="card-servers-hint">{item.mediaType === 'tv' ? 'TV Series' : 'Movie'}</span>
         </div>
       </div>

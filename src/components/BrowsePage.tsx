@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Loader2, SlidersHorizontal, ChevronDown, Film, Tv, X, RefreshCw, Sparkles } from 'lucide-react';
 import { MediaCard } from './MediaCard';
 import { MediaItem } from '../types';
+import { TMDB_GENRES_MAP } from '../services/apiClient';
 
 interface BrowsePageProps {
   type: 'movie' | 'tv';
@@ -27,24 +28,6 @@ const SORT_OPTIONS = [
 ];
 
 const TMDB_FALLBACK_KEY = '8265bd1679663a7ea12ac168da84d2e8';
-
-const TMDB_GENRES_MAP: Record<string, Record<string, number>> = {
-  movie: {
-    action: 28, adventure: 12, animation: 16, comedy: 35, crime: 80,
-    documentary: 99, drama: 18, family: 10751, fantasy: 14, history: 36,
-    horror: 27, music: 10402, mystery: 9648, romance: 10749, 'sci-fi': 878,
-    scifi: 878, 'science fiction': 878, thriller: 53, war: 10752, western: 37,
-  },
-  tv: {
-    action: 10759, adventure: 10759, 'action & adventure': 10759,
-    animation: 16, comedy: 35, crime: 80, documentary: 99,
-    drama: 18, family: 10751, fantasy: 10765, kids: 10762,
-    mystery: 9648, news: 10763, reality: 10764, 'sci-fi': 10765,
-    'sci-fi & fantasy': 10765, scifi: 10765, 'science fiction': 10765,
-    soap: 10766, talk: 10767, thriller: 9648, horror: 9648, romance: 18,
-    war: 10768, 'war & politics': 10768, western: 37,
-  },
-};
 
 async function fetchClientDirectFallback(type: 'movie' | 'tv', genre: string, sort: string, pg: number): Promise<{ results: MediaItem[], totalPages: number }> {
   const mapItem = (item: any): MediaItem => {

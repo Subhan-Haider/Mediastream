@@ -4,8 +4,28 @@
  * or static web hosting) and gracefully falls back directly to the TMDB API in the client.
  */
 
+import type { MediaItem } from '../types';
+
 const TMDB_API_KEY = '8265bd1679663a7ea12ac168da84d2e8';
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+
+export const TMDB_GENRES_MAP: Record<string, Record<string, number>> = {
+  movie: {
+    action: 28, adventure: 12, animation: 16, comedy: 35, crime: 80,
+    documentary: 99, drama: 18, family: 10751, fantasy: 14, history: 36,
+    horror: 27, music: 10402, mystery: 9648, romance: 10749, 'sci-fi': 878,
+    scifi: 878, 'science fiction': 878, thriller: 53, war: 10752, western: 37,
+  },
+  tv: {
+    action: 10759, adventure: 10759, 'action & adventure': 10759,
+    animation: 16, comedy: 35, crime: 80, documentary: 99,
+    drama: 18, family: 10751, fantasy: 10765, kids: 10762,
+    mystery: 9648, news: 10763, reality: 10764, 'sci-fi': 10765,
+    'sci-fi & fantasy': 10765, scifi: 10765, 'science fiction': 10765,
+    soap: 10766, talk: 10767, thriller: 9648, horror: 9648, romance: 18,
+    war: 10768, 'war & politics': 10768, western: 37,
+  },
+};
 
 // Helper to format TMDB item to Mediastream MediaItem
 function formatTmdbItem(item: any, fallbackType?: 'movie' | 'tv') {
@@ -26,6 +46,24 @@ function formatTmdbItem(item: any, fallbackType?: 'movie' | 'tv') {
     overview: item.overview || 'No synopsis available.',
     rating: item.vote_average ? item.vote_average.toFixed(1) : null,
   };
+}
+
+export async function fetchStreamingMovies(providerIds: number[], region: string): Promise<MediaItem[]> {
+  const params = new URLSearchParams({
+    watch_region: region,
+    with_watch_providers: providerIds.join('|'),
+    with_watch_monetization_types: 'flatrate',
+    sort_by: 'popularity.desc',
+    include_adult: 'false',
+    page: '1',
+  });
+
+  const data = await resilientFetchJson(`/api/discover/movie?${params}`);
+  const movies: MediaItem[] = (data.results || [])
+    .filter((item: any) => item.id && !item.adult)
+    .map((item: any) => formatTmdbItem(item, 'movie'));
+
+  return [...new Map(movies.map((movie) => [movie.id, movie])).values()];
 }
 
 export async function resilientFetchJson(url: string, init?: RequestInit): Promise<any> {
@@ -56,6 +94,15 @@ export async function resilientFetchJson(url: string, init?: RequestInit): Promi
     const pathname = urlObj.pathname;
     const params = urlObj.searchParams;
 
+    if (pathname === '/api/discover/movie') {
+      const query = new URLSearchParams(params);
+      query.set('api_key', TMDB_API_KEY);
+      query.set('language', 'en-US');
+      const response = await fetch(`${TMDB_BASE_URL}/discover/movie?${query}`);
+      if (!response.ok) throw new Error('Movie discovery failed');
+      return await response.json();
+    }
+
     // 1. Trending Titles (/api/trending-titles)
     if (pathname.includes('/api/trending-titles')) {
       const page = params.get('page') || '1';
@@ -74,14 +121,29 @@ export async function resilientFetchJson(url: string, init?: RequestInit): Promi
       const type = params.get('type') === 'tv' ? 'tv' : 'movie';
       const sort = params.get('sort') || 'popular';
       const page = params.get('page') || '1';
+      const genre = (params.get('genre') || 'All').toLowerCase();
+      const genreId = TMDB_GENRES_MAP[type][genre] || TMDB_GENRES_MAP[type][genre.replace(/[^a-z0-9]/g, '')];
+      const query = new URLSearchParams({ api_key: TMDB_API_KEY, page, language: 'en-US' });
+      let endpoint = `/discover/${type}`;
 
-      let sortParam = 'popularity.desc';
-      if (sort === 'top_rated') sortParam = 'vote_average.desc';
-      if (sort === 'now_playing' || sort === 'airing_today') sortParam = 'primary_release_date.desc';
+      if (genreId) {
+        query.set('with_genres', String(genreId));
+        query.set('sort_by', sort === 'top_rated' ? 'vote_average.desc' : 'popularity.desc');
+        if (sort === 'top_rated') query.set('vote_count.gte', '20');
+        if (sort === 'newest') {
+          const dateField = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+          query.set('sort_by', `${dateField}.desc`);
+          query.set(`${dateField}.lte`, new Date().toISOString().slice(0, 10));
+        }
+      } else if (sort === 'newest' || sort === 'now_playing' || sort === 'airing_today') {
+        endpoint = type === 'movie' ? '/movie/now_playing' : '/tv/on_the_air';
+      } else if (sort === 'trending') {
+        endpoint = `/trending/${type}/day`;
+      } else {
+        endpoint = `/${type}/${sort === 'top_rated' ? 'top_rated' : 'popular'}`;
+      }
 
-      const tmdbRes = await fetch(
-        `${TMDB_BASE_URL}/discover/${type}?api_key=${TMDB_API_KEY}&sort_by=${sortParam}&page=${page}&vote_count.gte=20`
-      );
+      const tmdbRes = await fetch(`${TMDB_BASE_URL}${endpoint}?${query}`);
       const data = await tmdbRes.json();
       return {
         page: data.page || 1,

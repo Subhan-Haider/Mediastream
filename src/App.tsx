@@ -21,7 +21,7 @@ import {
 } from './types';
 import { Flame, Film, Tv, Heart, Loader2, Search, SearchX, X, ChevronLeft, ChevronRight, ChevronDown, Sparkles, Compass } from 'lucide-react';
 import { POPULAR_SUGGESTIONS } from './constants';
-import { resilientFetchJson } from './services/apiClient';
+import { resilientFetchJson, fetchStreamingMovies } from './services/apiClient';
 import { getPersonalizedRecommendations, PersonalizedRecommendations } from './services/recommendationEngine';
 
 const THEME_KEY = 'Mediastream_theme';
@@ -29,10 +29,34 @@ const WATCHLIST_KEY = 'Mediastream_watchlist';
 const CONTINUE_KEY = 'Mediastream_continue_watching';
 const RECOMMENDATION_HISTORY_KEY = 'Mediastream_recommendation_history';
 
+const STREAMING_CATALOG_REGION = 'US';
+const STREAMING_MOVIE_COLLECTIONS = [
+  { title: 'Netflix Movies', providerIds: [8, 1796] },
+  { title: 'Prime Video Movies', providerIds: [9, 2100] },
+  { title: 'Disney+ Movies', providerIds: [337] },
+  { title: 'HBO Max Movies', providerIds: [1899] },
+  { title: 'Apple TV Movies', providerIds: [350] },
+  { title: 'Hulu Movies', providerIds: [15] },
+  { title: 'Paramount+ Movies', providerIds: [2303, 2616] },
+  { title: 'Peacock Movies', providerIds: [386, 387] },
+];
+
+const HOME_MOVIE_COLLECTIONS = [
+  { title: 'New Releases', genre: 'All', sort: 'newest' },
+  { title: 'Popular Movies', genre: 'All', sort: 'popular' },
+  { title: 'Action Movies', genre: 'Action', sort: 'popular' },
+  { title: 'Science Fiction', genre: 'Sci-Fi', sort: 'popular' },
+  { title: 'Comedy Movies', genre: 'Comedy', sort: 'popular' },
+  { title: 'Horror Movies', genre: 'Horror', sort: 'popular' },
+  { title: 'Animation', genre: 'Animation', sort: 'popular' },
+  { title: 'Thrillers', genre: 'Thriller', sort: 'popular' },
+  { title: 'Romance', genre: 'Romance', sort: 'popular' },
+];
+
 export const App: React.FC = () => {
   // Theme state
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return (localStorage.getItem(THEME_KEY) as 'dark' | 'light') || 'light';
+    return (localStorage.getItem(THEME_KEY) as 'dark' | 'light') || 'dark';
   });
 
   // Navigation tab: 'home' | 'movies' | 'tv' | 'watchlist'
@@ -53,6 +77,8 @@ export const App: React.FC = () => {
   const [trendingItems, setTrendingItems] = useState<MediaItem[]>([]);
   const [movieItems, setMovieItems] = useState<MediaItem[]>([]);
   const [tvItems, setTvItems] = useState<MediaItem[]>([]);
+  const [movieCollections, setMovieCollections] = useState<{ title: string; items: MediaItem[] }[]>([]);
+  const [streamingCollections, setStreamingCollections] = useState<{ title: string; items: MediaItem[] }[]>([]);
   const [isLoadingHome, setIsLoadingHome] = useState<boolean>(true);
 
   // Dynamic Watch-History Recommendations State
@@ -346,10 +372,12 @@ export const App: React.FC = () => {
     showToast(`Switched to ${nextTheme === 'dark' ? 'Dark Cyber' : 'Light Slate'} Mode`, 'info');
   };
 
-  // Initial load of home content (Trending, Movies, TV)
+  // Load the featured catalog first, then populate additional movie collections.
   useEffect(() => {
+    let isMounted = true;
     const loadHomeData = async () => {
       setIsLoadingHome(true);
+      const displayedMovieIds = new Set<string>();
       try {
         const [trendingRes, moviesRes, tvRes] = await Promise.all([
           resilientFetchJson('/api/trending-titles?page=1'),
@@ -357,6 +385,7 @@ export const App: React.FC = () => {
           resilientFetchJson('/api/browse-titles?type=tv&sort=top_rated&page=1'),
         ]);
 
+        if (!isMounted) return;
         const trending: MediaItem[] = trendingRes.results || [];
         setTrendingItems(trending);
 
@@ -366,16 +395,60 @@ export const App: React.FC = () => {
         const moviesRaw: MediaItem[] = (moviesRes.results || []).filter((m: MediaItem) => !trendingIds.has(String(m.id)));
         const tvRaw: MediaItem[] = (tvRes.results || []).filter((m: MediaItem) => !trendingIds.has(String(m.id)));
 
-        setMovieItems(moviesRaw.length >= 6 ? moviesRaw : (moviesRes.results || []));
+        const movies: MediaItem[] = moviesRaw.length >= 6 ? moviesRaw : (moviesRes.results || []);
+        setMovieItems(movies);
         setTvItems(tvRaw.length >= 6 ? tvRaw : (tvRes.results || []));
+        for (const item of [...trending.filter((item) => item.mediaType === 'movie'), ...movies]) {
+          displayedMovieIds.add(String(item.id));
+        }
       } catch (err) {
         console.error('Failed to load initial catalog:', err);
       } finally {
-        setIsLoadingHome(false);
+        if (isMounted) setIsLoadingHome(false);
       }
+
+      if (!isMounted) return;
+
+      // Streaming collections retain films available on multiple services.
+      Promise.allSettled(STREAMING_MOVIE_COLLECTIONS.map(({ providerIds }) =>
+        fetchStreamingMovies(providerIds, STREAMING_CATALOG_REGION)
+      )).then((results) => {
+        if (!isMounted) return;
+        const collections = STREAMING_MOVIE_COLLECTIONS.map(({ title }, index) => {
+          const result = results[index];
+          return { title, items: result.status === 'fulfilled' ? result.value : [] };
+        }).filter(({ items }) => items.length > 0);
+        setStreamingCollections(collections);
+      });
+
+      const collectionResults = await Promise.allSettled(HOME_MOVIE_COLLECTIONS.map(({ genre, sort }) => {
+        const params = new URLSearchParams({ type: 'movie', genre, sort, page: '1' });
+        return resilientFetchJson(`/api/browse-titles?${params}`);
+      }));
+
+      if (!isMounted) return;
+
+      const collections = HOME_MOVIE_COLLECTIONS.map(({ title }, index) => {
+        const result = collectionResults[index];
+        const movies: MediaItem[] = result.status === 'fulfilled' ? (result.value.results || []) : [];
+        const items: MediaItem[] = [];
+
+        for (const movie of movies) {
+          const id = String(movie.id);
+          if (movie.mediaType !== 'movie' || displayedMovieIds.has(id)) continue;
+          displayedMovieIds.add(id);
+          items.push(movie);
+          if (items.length === 20) break;
+        }
+
+        return { title, items };
+      }).filter(({ items }) => items.length > 0);
+
+      setMovieCollections(collections);
     };
 
     loadHomeData();
+    return () => { isMounted = false; };
   }, []);
 
   // Compute Personalized Recommendations dynamically from watch history
@@ -1133,7 +1206,7 @@ export const App: React.FC = () => {
               {/* ✨ "Recommended For You" Tailored Watch Graph Shelf */}
               {personalizedRecs.recommendedForYou.length > 0 && (
                 <MediaRow
-                  title="Recommended For You (Tailored to Your Watch History)"
+                  title="Recommended for You"
                   icon={<Sparkles size={19} color="#ec4899" />}
                   items={personalizedRecs.recommendedForYou}
                   isFavorite={isFavorite}
@@ -1143,7 +1216,7 @@ export const App: React.FC = () => {
               )}
 
               <MediaRow
-                title="Trending Now (Top 10)"
+                title="Trending Now"
                 icon={<Flame size={19} color="#f97316" />}
                 items={trendingItems}
                 isFavorite={isFavorite}
@@ -1159,6 +1232,24 @@ export const App: React.FC = () => {
                 onToggleFavorite={handleToggleFavorite}
                 onPlay={handleSelectMedia}
               />
+              {streamingCollections.length > 0 && (
+                <section className="streaming-collections" aria-labelledby="streaming-collections-title">
+                  <div className="streaming-collections-header">
+                    <h2 id="streaming-collections-title">Movies by Streaming Service</h2>
+                    <p>U.S. subscription catalog · Availability data by <a href="https://www.justwatch.com/us" target="_blank" rel="noreferrer">JustWatch</a></p>
+                  </div>
+                  {streamingCollections.map(({ title, items }) => (
+                    <MediaRow
+                      key={title}
+                      title={title}
+                      items={items}
+                      isFavorite={isFavorite}
+                      onToggleFavorite={handleToggleFavorite}
+                      onPlay={handleSelectMedia}
+                    />
+                  ))}
+                </section>
+              )}
               <MediaRow
                 title="Binge-Worthy TV Series"
                 icon={<Tv size={19} color="#0284c7" />}
@@ -1167,6 +1258,17 @@ export const App: React.FC = () => {
                 onToggleFavorite={handleToggleFavorite}
                 onPlay={handleSelectMedia}
               />
+              {movieCollections.map(({ title, items }) => (
+                <MediaRow
+                  key={title}
+                  title={title}
+                  icon={<Film size={19} />}
+                  items={items}
+                  isFavorite={isFavorite}
+                  onToggleFavorite={handleToggleFavorite}
+                  onPlay={handleSelectMedia}
+                />
+              ))}
               {watchlist.length > 0 && (
                 <MediaRow
                   title="Your Watchlist"

@@ -32,6 +32,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
   const [fadeKey, setFadeKey] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const totalItems = Math.min(items.length, 7);
@@ -59,7 +60,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
   const isTv = currentItem.mediaType === 'tv';
   const favorited = isFavorite(currentItem.id);
   const backdropUrl = currentItem.backdrop || currentItem.poster;
-  const posterUrl = currentItem.poster || currentItem.backdrop;
+
 
   const handleNext = () => {
     setSelectedIndex((prev) => (prev + 1) % totalItems);
@@ -86,8 +87,6 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
     setSelectedIndex(idx);
     setFadeKey((prev) => prev + 1);
   };
-
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchStartX(e.touches[0].clientX);
@@ -183,6 +182,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
 
       {/* Content Area */}
       <div key={`content-${currentItem.id}-${fadeKey}`} className="hero-spotlight-content fade-enter">
+        <div className="spotlight-eyebrow">Featured today</div>
         {/* Badges Row */}
         <div className="spotlight-meta-tags">
           <span className={`spotlight-type-tag ${currentItem.mediaType}`}>
@@ -190,9 +190,9 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
             <span>{isTv ? 'TV Series' : 'Movie'}</span>
           </span>
 
-          <span className="spotlight-quality-tag">4K UHD</span>
 
-          <span className="spotlight-year-tag">{currentItem.year || '2025'}</span>
+
+          {currentItem.year && <span className="spotlight-year-tag">{currentItem.year}</span>}
 
           {currentItem.rating && (
             <span className="spotlight-rating-tag">
@@ -238,13 +238,15 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
             <div className="mini-carousel-track">
               {items.slice(0, totalItems).map((item, idx) => {
                 const isActive = idx === selectedIndex;
-                const thumbImg = item.poster || item.backdrop;
+                const thumbImg = item.backdrop || item.poster;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     className={`mini-spotlight-card ${isActive ? 'active' : ''}`}
                     onClick={() => handleSelectPill(idx)}
+                    aria-label={`Switch to ${item.title}`}
+                    aria-pressed={isActive}
                     title={`Switch to ${item.title}`}
                   >
                     {thumbImg && (
@@ -256,7 +258,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                     <div className="mini-card-info">
                       <span className="mini-card-title">{item.title}</span>
                       <span className="mini-card-meta">
-                        {item.mediaType === 'tv' ? 'Series' : 'Movie'} &bull; {item.rating || '8.0'}
+                        {item.mediaType === 'tv' ? 'Series' : 'Movie'} &bull; {item.rating || 'Unrated'}
                       </span>
                     </div>
 

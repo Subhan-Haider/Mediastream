@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import './cast.css';
+import './premium.css';
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
