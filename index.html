@@ -12,9 +12,31 @@
     content="Discover movies and TV shows, browse popular titles, and keep your favorites in one place with Mediastream." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <script>
+    // Discover the featured image while the application bundle downloads.
+    window.__mediastreamTrending = fetch('/api/trending-titles?page=1')
+      .then(async (response) => {
+        if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return null;
+        const data = await response.json();
+        const featured = data.results?.[0];
+        const artwork = featured?.backdrop || featured?.poster;
+        if (artwork) {
+          const preload = document.createElement('link');
+          preload.rel = 'preload';
+          preload.as = 'image';
+          preload.href = artwork;
+          preload.fetchPriority = 'high';
+          document.head.appendChild(preload);
+        }
+        return data;
+      })
+      .catch(() => null);
+  </script>
   <link
     href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap"
-    rel="stylesheet">
+    rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap"></noscript>
   <!-- uBlock-Inspired Anti-Popup & Anti-Redirect Shield -->
   <script>
     (function () {
@@ -56,9 +78,12 @@
     })();
   </script>
 
-  <script src="http://localhost:5000/analytics/script.js?projectId=movie" defer></script>
-  <!-- Google Cast Chrome Sender SDK for Smart TVs & Chromecast -->
-  <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" defer></script>
+  <script>
+    try {
+      const theme = localStorage.getItem('Mediastream_theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch (_) { }
+  </script>
 </head>
 
 <body>

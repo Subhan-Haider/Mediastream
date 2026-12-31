@@ -3,15 +3,9 @@ import { Navbar } from './components/Navbar';
 import { HeroSpotlight } from './components/HeroSpotlight';
 import { MediaRow } from './components/MediaRow';
 import { MediaCard } from './components/MediaCard';
-import { BrowsePage } from './components/BrowsePage';
 import { ContinueWatching } from './components/ContinueWatching';
-import { PlayerModal } from './components/PlayerModal';
-import { WatchPage } from './components/WatchPage';
-import { MovieDetailsPage } from './components/MovieDetailsPage';
-import { CastProfilePage } from './components/CastProfilePage';
-import { LegalPage, LegalTabType } from './components/LegalPage';
+import type { LegalTabType } from './components/LegalPage';
 import { Footer } from './components/Footer';
-import { TvRoomPage } from './components/TvRoomPage';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import {
   MediaItem,
@@ -23,6 +17,14 @@ import { Flame, Film, Tv, Heart, Loader2, Search, SearchX, X, ChevronLeft, Chevr
 import { POPULAR_SUGGESTIONS } from './constants';
 import { resilientFetchJson, fetchStreamingMovies } from './services/apiClient';
 import { getPersonalizedRecommendations, PersonalizedRecommendations } from './services/recommendationEngine';
+
+const BrowsePage = React.lazy(() => import('./components/BrowsePage').then((module) => ({ default: module.BrowsePage })));
+const PlayerModal = React.lazy(() => import('./components/PlayerModal').then((module) => ({ default: module.PlayerModal })));
+const WatchPage = React.lazy(() => import('./components/WatchPage').then((module) => ({ default: module.WatchPage })));
+const MovieDetailsPage = React.lazy(() => import('./components/MovieDetailsPage').then((module) => ({ default: module.MovieDetailsPage })));
+const CastProfilePage = React.lazy(() => import('./components/CastProfilePage').then((module) => ({ default: module.CastProfilePage })));
+const LegalPage = React.lazy(() => import('./components/LegalPage').then((module) => ({ default: module.LegalPage })));
+const TvRoomPage = React.lazy(() => import('./components/TvRoomPage').then((module) => ({ default: module.TvRoomPage })));
 
 const THEME_KEY = 'Mediastream_theme';
 const WATCHLIST_KEY = 'Mediastream_watchlist';
@@ -379,25 +381,28 @@ export const App: React.FC = () => {
       setIsLoadingHome(true);
       const displayedMovieIds = new Set<string>();
       try {
-        const [trendingRes, moviesRes, tvRes] = await Promise.all([
-          resilientFetchJson('/api/trending-titles?page=1'),
+        const [trendingRes, moviesRes, tvRes] = await Promise.allSettled([
+          resilientFetchJson('/api/trending-titles?page=1').then((response) => {
+            if (isMounted) setTrendingItems(response.results || []);
+            return response;
+          }),
           resilientFetchJson('/api/browse-titles?type=movie&sort=top_rated&page=1'),
           resilientFetchJson('/api/browse-titles?type=tv&sort=top_rated&page=1'),
         ]);
 
         if (!isMounted) return;
-        const trending: MediaItem[] = trendingRes.results || [];
-        setTrendingItems(trending);
-
+        const trending: MediaItem[] = trendingRes.status === 'fulfilled' ? trendingRes.value.results || [] : [];
+        const ratedMovies: MediaItem[] = moviesRes.status === 'fulfilled' ? moviesRes.value.results || [] : [];
+        const ratedTv: MediaItem[] = tvRes.status === 'fulfilled' ? tvRes.value.results || [] : [];
         const trendingIds = new Set(trending.map((m) => String(m.id)));
 
         // Distinct movie and tv lists that don't repeat the trending row
-        const moviesRaw: MediaItem[] = (moviesRes.results || []).filter((m: MediaItem) => !trendingIds.has(String(m.id)));
-        const tvRaw: MediaItem[] = (tvRes.results || []).filter((m: MediaItem) => !trendingIds.has(String(m.id)));
+        const moviesRaw = ratedMovies.filter((m) => !trendingIds.has(String(m.id)));
+        const tvRaw = ratedTv.filter((m) => !trendingIds.has(String(m.id)));
 
-        const movies: MediaItem[] = moviesRaw.length >= 6 ? moviesRaw : (moviesRes.results || []);
+        const movies = moviesRaw.length >= 6 ? moviesRaw : ratedMovies;
         setMovieItems(movies);
-        setTvItems(tvRaw.length >= 6 ? tvRaw : (tvRes.results || []));
+        setTvItems(tvRaw.length >= 6 ? tvRaw : ratedTv);
         for (const item of [...trending.filter((item) => item.mediaType === 'movie'), ...movies]) {
           displayedMovieIds.add(String(item.id));
         }
@@ -830,6 +835,7 @@ export const App: React.FC = () => {
 
       {/* Main Content View */}
       <main className={`cinematic-main-content ${selectedMedia || selectedPersonId || legalTab || isTvRoom ? 'cinematic-main-content--fullbleed cinematic-main-content--watch' : ''}`}>
+        <React.Suspense fallback={<div className="state-box route-loading" role="status"><Loader2 size={28} className="spinner-icon" /> Loading…</div>}>
         {isTvRoom ? (
           <TvRoomPage />
         ) : legalTab ? (
@@ -1147,14 +1153,13 @@ export const App: React.FC = () => {
         ) : (
           /* ── Home Page (Hero + Category Strip + Continue Watching + Rows + Trust Ribbon) ── */
           <>
-            {trendingItems.length > 0 && (
-              <HeroSpotlight
-                items={trendingItems.slice(0, 6)}
-                onPlay={handleSelectMedia}
-                isFavorite={isFavorite}
-                onToggleFavorite={handleToggleFavorite}
-              />
-            )}
+            <HeroSpotlight
+              items={trendingItems.slice(0, 6)}
+              isLoading={isLoadingHome}
+              onPlay={handleSelectMedia}
+              isFavorite={isFavorite}
+              onToggleFavorite={handleToggleFavorite}
+            />
 
             {/* Mobile Fast Search Bar (Prominent on Mobile) */}
             <div className="mobile-home-search-wrap">
@@ -1164,6 +1169,7 @@ export const App: React.FC = () => {
                   type="text"
                   className="mobile-home-search-input"
                   placeholder="Search 10,000+ movies & series..."
+                  aria-label="Search movies and TV shows"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   spellCheck={false}
@@ -1219,6 +1225,7 @@ export const App: React.FC = () => {
                 title="Trending Now"
                 icon={<Flame size={19} color="#f97316" />}
                 items={trendingItems}
+                isLoading={isLoadingHome}
                 isFavorite={isFavorite}
                 onToggleFavorite={handleToggleFavorite}
                 onPlay={handleSelectMedia}
@@ -1228,6 +1235,7 @@ export const App: React.FC = () => {
                 title="Blockbuster Movies"
                 icon={<Film size={19} color="#2563eb" />}
                 items={movieItems}
+                isLoading={isLoadingHome}
                 isFavorite={isFavorite}
                 onToggleFavorite={handleToggleFavorite}
                 onPlay={handleSelectMedia}
@@ -1242,6 +1250,7 @@ export const App: React.FC = () => {
                     <MediaRow
                       key={title}
                       title={title}
+                      headingLevel={3}
                       items={items}
                       isFavorite={isFavorite}
                       onToggleFavorite={handleToggleFavorite}
@@ -1254,6 +1263,7 @@ export const App: React.FC = () => {
                 title="Binge-Worthy TV Series"
                 icon={<Tv size={19} color="#0284c7" />}
                 items={tvItems}
+                isLoading={isLoadingHome}
                 isFavorite={isFavorite}
                 onToggleFavorite={handleToggleFavorite}
                 onPlay={handleSelectMedia}
@@ -1282,6 +1292,7 @@ export const App: React.FC = () => {
             </div>
           </>
         )}
+        </React.Suspense>
       </main>
 
       {/* Modern Cinema Footer with Educational & User Responsibility Notices */}
@@ -1297,6 +1308,7 @@ export const App: React.FC = () => {
 
       {/* Streaming Player Modal with 14 Server Engine */}
       {playback && (
+        <React.Suspense fallback={<div className="state-box route-loading" role="status">Loading player…</div>}>
         <PlayerModal
           playback={playback}
           onClose={() => setPlayback(null)}
@@ -1323,6 +1335,7 @@ export const App: React.FC = () => {
           onUpdateEpisode={handleUpdateEpisode}
           showToast={showToast}
         />
+        </React.Suspense>
       )}
 
       {/* Toast Notifications */}

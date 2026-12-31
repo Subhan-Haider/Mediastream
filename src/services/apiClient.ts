@@ -70,6 +70,11 @@ export async function resilientFetchJson(url: string, init?: RequestInit): Promi
   let isHtmlResponse = false;
 
   try {
+    if (url === '/api/trending-titles?page=1' && !init && window.__mediastreamTrending) {
+      const initialCatalog = window.__mediastreamTrending;
+      const data = await initialCatalog;
+      if (data) return data;
+    }
     const res = await fetch(url, init);
     const contentType = res.headers.get('content-type') || '';
 

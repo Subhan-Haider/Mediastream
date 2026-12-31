@@ -8,6 +8,8 @@ interface MediaCardProps {
   onToggleFavorite: (item: MediaItem) => void;
   onPlay: (item: MediaItem) => void;
   rankIndex?: number;
+  imageSizes?: string;
+  loadImage?: boolean;
 }
 
 export const MediaCard: React.FC<MediaCardProps> = ({
@@ -16,32 +18,31 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   onToggleFavorite,
   onPlay,
   rankIndex,
+  imageSizes = '(max-width: 768px) 45vw, 200px',
+  loadImage = true,
 }) => {
   const [imgFailed, setImgFailed] = React.useState(false);
   const isTv = item.mediaType === 'tv';
   const posterSrc = !imgFailed ? (item.poster || item.backdrop) : null;
+  const posterSrcSet = posterSrc && /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+\//.test(posterSrc)
+    ? [185, 342, 500].map((width) => `${posterSrc.replace(/\/t\/p\/w\d+\//, `/t/p/w${width}/`)} ${width}w`).join(', ')
+    : undefined;
 
   return (
-    <div
-      className="clean-media-card"
-      tabIndex={0}
-      role="button"
-      aria-label={`Watch ${item.title}`}
-      onKeyDown={(event) => {
-        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-          event.preventDefault();
-          onPlay(item);
-        }
-      }}
-      onClick={() => onPlay(item)}
-    >
+    <div className="clean-media-card">
       <div className="card-poster-container">
-        {posterSrc ? (
+        {!loadImage ? (
+          <div className="card-poster-image movie-poster-placeholder" aria-hidden="true" />
+        ) : posterSrc ? (
           <img
             src={posterSrc}
+            srcSet={posterSrcSet}
+            sizes={posterSrcSet ? imageSizes : undefined}
             alt={item.title}
             className="card-poster-image"
             loading="lazy"
+            fetchPriority="low"
+            decoding="async"
             onError={() => setImgFailed(true)}
           />
         ) : (
@@ -95,14 +96,15 @@ export const MediaCard: React.FC<MediaCardProps> = ({
 
       {/* Clean Bottom Title & Meta */}
       <div className="card-details">
-        <h4 className="card-title" title={item.title}>
+        <p className="card-title" title={item.title}>
           {item.title}
-        </h4>
+        </p>
         <div className="card-sub-meta">
           {item.year && <span>{item.year}</span>}
           <span className="card-servers-hint">{item.mediaType === 'tv' ? 'TV Series' : 'Movie'}</span>
         </div>
       </div>
+      <button type="button" className="card-main-button" aria-label={`Watch ${item.title}`} onClick={() => onPlay(item)} />
     </div>
   );
 };

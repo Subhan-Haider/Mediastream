@@ -29,7 +29,7 @@ export const ContinueWatching: React.FC<ContinueWatchingProps> = ({
       <div className="continue-header">
         <div className="continue-title-group">
           <History size={18} color="#06b6d4" />
-          <h3 className="continue-title-text">Continue Watching</h3>
+          <h2 className="continue-title-text">Continue Watching</h2>
         </div>
 
         {items.length > 0 && (
@@ -117,7 +117,7 @@ export const ContinueWatching: React.FC<ContinueWatchingProps> = ({
               >
                 <div className="continue-poster">
                   {item.poster ? (
-                    <img src={item.poster} alt={item.title} />
+                    <img src={item.poster} alt={item.title} loading="lazy" decoding="async" />
                   ) : (
                     <div className="poster-fallback">🎬</div>
                   )}

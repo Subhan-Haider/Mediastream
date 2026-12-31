@@ -138,7 +138,7 @@ export const TvRoomPage: React.FC = () => {
   // URL for player
   const currentStreamUrl = currentMedia
     ? buildServerUrl(activeServerKey, {
-        id: currentMedia.id,
+        id: String(currentMedia.id),
         type: currentMedia.type,
         season: currentMedia.season || 1,
         episode: currentMedia.episode || 1,

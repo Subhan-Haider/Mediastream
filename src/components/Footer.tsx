@@ -61,7 +61,7 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="loot-footer-columns">
             {/* Column 1: EXPLORE */}
             <div className="loot-footer-col">
-              <h4 className="loot-footer-col-heading">EXPLORE</h4>
+              <h2 className="loot-footer-col-heading">EXPLORE</h2>
               <ul className="loot-footer-nav-list">
                 <li>
                   <button type="button" onClick={() => handleNavClick('home')}>
@@ -91,7 +91,7 @@ export const Footer: React.FC<FooterProps> = ({
 
             {/* Column 2: DISCOVER */}
             <div className="loot-footer-col loot-footer-discover-col">
-              <h4 className="loot-footer-col-heading">DISCOVER</h4>
+              <h2 className="loot-footer-col-heading">DISCOVER</h2>
               <ul className="loot-footer-nav-list">
                 <li>
                   <button type="button" onClick={() => handleNavClick('movies')}>
@@ -118,7 +118,7 @@ export const Footer: React.FC<FooterProps> = ({
 
             {/* Column 3: ABOUT */}
             <div className="loot-footer-col">
-              <h4 className="loot-footer-col-heading">ABOUT</h4>
+              <h2 className="loot-footer-col-heading">ABOUT</h2>
               <ul className="loot-footer-nav-list">
                 <li>
                   <button type="button" onClick={() => handleLegalClick('about')}>

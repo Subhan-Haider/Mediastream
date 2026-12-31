@@ -15,6 +15,7 @@ import { MediaItem } from '../types';
 
 interface HeroSpotlightProps {
   items: MediaItem[];
+  isLoading?: boolean;
   onPlay: (item: MediaItem) => void;
   isFavorite: (id: string) => boolean;
   onToggleFavorite: (item: MediaItem) => void;
@@ -24,6 +25,7 @@ const ROTATE_INTERVAL_MS = 6000;
 
 export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
   items,
+  isLoading = false,
   onPlay,
   isFavorite,
   onToggleFavorite,
@@ -55,7 +57,20 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
     };
   }, [isAutoPlaying, isHovered, totalItems]);
 
-  if (!items || items.length === 0) return null;
+  if (!currentItem) {
+    return (
+      <section className="hero-spotlight-container hero-spotlight-placeholder" aria-busy={isLoading}>
+        <div className="hero-spotlight-content">
+          <div className="spotlight-eyebrow">Featured today</div>
+          <h1 className="spotlight-title">Discover your next favorite.</h1>
+          <p className="spotlight-overview" role="status">
+            {isLoading ? 'Loading featured movies and shows…' : 'Featured titles are temporarily unavailable. Search or explore the catalog.'}
+          </p>
+          {isLoading && <div className="spotlight-placeholder-bar" aria-hidden="true" />}
+        </div>
+      </section>
+    );
+  }
 
   const isTv = currentItem.mediaType === 'tv';
   const favorited = isFavorite(currentItem.id);
@@ -116,10 +131,14 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
     >
       {/* Background Backdrop with Cinema Gradients */}
       {backdropUrl && (
-        <div
+        <img
           key={`bg-${currentItem.id}-${fadeKey}`}
           className="hero-spotlight-backdrop fade-enter"
-          style={{ backgroundImage: `url(${backdropUrl})` }}
+          src={backdropUrl}
+          alt=""
+          fetchPriority="high"
+          loading="eager"
+          decoding="async"
         />
       )}
 
@@ -250,9 +269,13 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                     title={`Switch to ${item.title}`}
                   >
                     {thumbImg && (
-                      <div
+                      <img
                         className="mini-card-thumb"
-                        style={{ backgroundImage: `url(${thumbImg})` }}
+                        src={thumbImg === backdropUrl ? thumbImg : thumbImg.replace(/\/t\/p\/w\d+\//, '/t/p/w300/')}
+                        alt=""
+                        loading="lazy"
+                        fetchPriority="low"
+                        decoding="async"
                       />
                     )}
                     <div className="mini-card-info">

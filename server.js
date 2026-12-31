@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import axios from 'axios';
 import path from 'path';
 import fs from 'fs';
@@ -14,6 +15,7 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(cors());
+app.use(compression());
 app.use(express.json());
 
 // Cloud Health Check Endpoints (prevents 502 Bad Gateway)
@@ -151,6 +153,7 @@ app.get('/tv', (req, res) => {
 // Serve Vite build output in production or public as fallback
 const distPath = path.join(__dirname, 'dist');
 if (fs.existsSync(distPath)) {
+  app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '1y', immutable: true }));
   app.use(express.static(distPath));
 } else {
   app.use(express.static(path.join(__dirname, 'public')));

@@ -57,6 +57,8 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  if (!isOpen) return null;
+
   return createPortal(
     <>
       {/* Backdrop overlay */}
