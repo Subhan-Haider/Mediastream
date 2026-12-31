@@ -138,6 +138,7 @@ interface WatchPageProps {
   item: MediaItem;
   onBack: () => void;
   onBackToDetails?: () => void;
+  onSelectMedia: (item: MediaItem) => void;
   isFavorite: (id: string) => boolean;
   onToggleFavorite: (item: MediaItem) => void;
   showToast: (msg: string, type?: 'success' | 'info' | 'warning') => void;
@@ -153,6 +154,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   item,
   onBack,
   onBackToDetails,
+  onSelectMedia,
   isFavorite,
   onToggleFavorite,
   showToast,
@@ -931,6 +933,9 @@ export const WatchPage: React.FC<WatchPageProps> = ({
 
   const backdropUrl = details?.backdrop || item.backdrop || item.poster;
   const title = details?.title || item.title;
+  const rating = details?.rating || item.rating;
+  const overview = details?.overview || item.overview;
+  const recommendations = details?.similar?.slice(0, 12) || [];
   const effectiveTrailerUrl =
     unreleasedTrailerUrl ||
     details?.trailerEmbedUrl ||
@@ -1443,6 +1448,42 @@ export const WatchPage: React.FC<WatchPageProps> = ({
           )}
         </div>
       </div>
+
+      <section className="wp-compact-details" aria-labelledby="watch-details-title">
+        <div className="wp-compact-title-row">
+          <div>
+            <span className="wp-compact-type">{isTv ? 'TV Series' : 'Feature Film'}</span>
+            <h2 id="watch-details-title">{title}</h2>
+          </div>
+          {rating && <span className="wp-compact-rating" aria-label={`Rating ${rating} out of 10`}><span aria-hidden="true">★ </span>{rating}</span>}
+        </div>
+        {overview && <p className="wp-compact-overview">{overview}</p>}
+
+        {recommendations.length > 0 && (
+          <div className="wp-compact-similar">
+            <h3 className="wp-compact-section-heading">Recommended for you</h3>
+            <div className="wp-compact-poster-grid">
+              {recommendations.map(recommendation => (
+                <button
+                  key={`${recommendation.mediaType}-${recommendation.id}`}
+                  type="button"
+                  className="wp-compact-poster-card"
+                  onClick={() => onSelectMedia(recommendation)}
+                  title={recommendation.title}
+                >
+                  {recommendation.poster ? (
+                    <img src={recommendation.poster} alt="" width={200} height={300} loading="lazy" decoding="async" />
+                  ) : (
+                    <span className="wp-compact-poster-fallback" aria-hidden="true">{recommendation.title.slice(0, 1)}</span>
+                  )}
+                  <span className="wp-compact-poster-title">{recommendation.title}</span>
+                  <span className="wp-compact-poster-meta">{recommendation.year || (recommendation.mediaType === 'tv' ? 'Series' : 'Movie')}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Ad Shield & uBlock Origin Control Modal */}
       {showShieldModal && (

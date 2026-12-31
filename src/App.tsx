@@ -915,6 +915,7 @@ export const App: React.FC = () => {
               item={selectedMedia}
               onBack={handleBackToHome}
               onBackToDetails={handleBackToDetails}
+              onSelectMedia={handleSelectMedia}
               isFavorite={isFavorite}
               onToggleFavorite={handleToggleFavorite}
               showToast={showToast}
