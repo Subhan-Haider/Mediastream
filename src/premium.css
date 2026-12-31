@@ -39,7 +39,20 @@ button:focus-visible, input:focus-visible, .clean-media-card:focus-visible {
 .nav-link-btn.active { color: var(--accent-secondary); background: transparent; font-weight: 650; }
 .nav-link-btn.active::after { content: ''; position: absolute; width: 17px; height: 2px; border-radius: 2px; left: calc(50% - 8px); bottom: 2px; background: var(--accent-primary); }
 .nav-search-wrap { height: 42px; width: 236px; border-radius: 10px; background: var(--bg-secondary); }
-.nav-search-wrap:focus-within { width: 236px; box-shadow: 0 0 0 2px rgba(220,186,128,.14); }
+.nav-search-wrap:focus-within { width: 236px; }
+
+/* Search inputs share a single focus indicator on their surrounding control. */
+[data-theme] :is(.nav-search-wrap, .mobile-search-box, .mobile-home-search-bar, .search-results-bar):focus-within {
+  border-color: var(--accent-primary) !important;
+  box-shadow: 0 0 0 1px var(--accent-primary) !important;
+}
+:is(.nav-search-input, .mobile-search-input, .mobile-home-search-input, .search-bar-input):focus {
+  outline: none;
+  box-shadow: none;
+}
+:is(.nav-search-input, .mobile-search-input, .mobile-home-search-input, .search-bar-input) {
+  min-width: 0;
+}
 .nav-theme-btn { width: 42px; height: 42px; border-radius: 10px; }
 .hero-spotlight-container { max-width: 1440px; min-height: clamp(520px, 46vw, 670px); margin: 20px auto 30px; padding: clamp(30px, 4.3vw, 66px); border-radius: 19px; background: #11110f; }
 .hero-spotlight-backdrop { object-fit: cover; object-position: center 38%; filter: brightness(.98) saturate(.93); }
