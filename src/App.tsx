@@ -919,7 +919,6 @@ export const App: React.FC = () => {
               item={selectedMedia}
               onBack={handleBackToHome}
               onBackToDetails={handleBackToDetails}
-              onSelectMedia={handleSelectMedia}
               isFavorite={isFavorite}
               onToggleFavorite={handleToggleFavorite}
               showToast={showToast}
@@ -929,8 +928,6 @@ export const App: React.FC = () => {
               initialSeason={resumeConfig?.season || 1}
               initialEpisode={resumeConfig?.episode || 1}
               initialTime={resumeConfig?.currentTime}
-              theme={theme}
-              onToggleTheme={toggleTheme}
             />
           ) : (
             /* Dedicated Movie Details & Trailer Page */

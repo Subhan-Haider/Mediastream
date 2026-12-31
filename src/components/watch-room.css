@@ -1,0 +1,243 @@
+/* Keep the video surface dark and let the controls follow the site theme. */
+.wp-cinema-room.watch-room-clean {
+  --room-surface: #171715;
+  --room-control: #262521;
+  --room-raised: #24231f;
+  --room-hover: #393630;
+  --room-border: #3b3935;
+  --room-text: #f5f3ee;
+  --room-muted: #b9b5ac;
+  --room-accent-text: #e6c58e;
+  color-scheme: dark;
+  padding: 24px clamp(12px, 3vw, 48px) 56px !important;
+}
+
+[data-theme='light'] .wp-cinema-room.watch-room-clean {
+  --room-surface: #fffdfa;
+  --room-control: #f7f4ef;
+  --room-raised: #fffdfa;
+  --room-hover: #ede7de;
+  --room-border: #dfd8cc;
+  --room-text: #25221d;
+  --room-muted: #61594d;
+  --room-accent-text: #79521b;
+  color-scheme: light;
+}
+
+.watch-room-clean .wp-player-section {
+  width: min(1320px, 100%) !important;
+  max-width: 1320px !important;
+}
+
+.wp-cinema-room.watch-room-clean .wp-player-inner {
+  padding: 12px !important;
+  border: 1px solid var(--room-border) !important;
+  border-radius: 18px !important;
+  background: var(--room-surface) !important;
+  color: var(--room-text);
+  box-shadow: 0 16px 48px #0002;
+  overflow: visible !important;
+}
+
+.wp-cinema-room.watch-room-clean .wp-player-header {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 5px 4px 14px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  position: relative;
+  z-index: 5;
+}
+
+.watch-heading-group, .watch-header-actions, .watch-source-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.watch-heading-group { min-width: 0; gap: 14px; }
+.watch-heading { min-width: 0; }
+.watch-heading h1 {
+  margin: 0;
+  color: var(--room-text);
+  font-size: clamp(15px, 1.6vw, 21px);
+  line-height: 1.25;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.watch-heading > span {
+  display: block;
+  color: var(--room-muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.watch-room-clean .watch-room-button,
+.watch-room-clean .watch-more-tools summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--room-border);
+  border-radius: 8px;
+  background: var(--room-control);
+  color: var(--room-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.watch-room-clean .watch-room-button:hover,
+.watch-room-clean .watch-more-tools summary:hover { background: var(--room-hover); }
+.watch-room-clean .watch-room-button:disabled { opacity: .55; cursor: wait; }
+.watch-room-clean .watch-room-button:focus-visible,
+.watch-room-clean select:focus-visible,
+.watch-room-clean summary:focus-visible,
+.watch-more-panel button:focus-visible { outline: 2px solid #e3bd7b; outline-offset: 3px; }
+
+.watch-more-tools { position: relative; }
+.watch-more-tools summary { list-style: none; }
+.watch-more-tools summary::-webkit-details-marker { display: none; }
+.watch-more-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 224px;
+  max-width: 80vw;
+  z-index: 20;
+  padding: 6px;
+  background: var(--room-raised);
+  border: 1px solid var(--room-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #0007;
+}
+.watch-more-panel button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 9px;
+  color: var(--room-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.watch-more-panel button:hover { background: var(--room-hover); }
+
+.wp-cinema-room.watch-room-clean .wp-frame-wrap:not(.wp-frame-wrap--fullscreen):not(:fullscreen) {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 16 / 9 !important;
+  border-radius: 10px !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+.wp-cinema-room.watch-room-clean .wp-launch-content {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: auto !important;
+  padding: 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.wp-cinema-room.watch-room-clean .wp-launch-play {
+  width: clamp(60px, 6vw, 86px) !important;
+  height: clamp(60px, 6vw, 86px) !important;
+  margin: 0 !important;
+  border: 1px solid #f9e0b2 !important;
+  border-radius: 50% !important;
+  background: #e6c58e !important;
+  color: #221b11 !important;
+  box-shadow: 0 6px 28px #0006 !important;
+}
+.wp-cinema-room.watch-room-clean .wp-launch-play:hover { background: #f4d8a9 !important; }
+.wp-launch-play:focus-visible,
+.watch-restart:focus-visible { outline: 2px solid #f9e0b2; outline-offset: 4px; }
+.watch-launch-label { color: #fff; font-size: 15px; font-weight: 650; text-shadow: 0 2px 10px #000; }
+.watch-restart { color: #fff; background: #171715b8; border: 1px solid #ffffff45; padding: 7px 14px; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer; }
+
+.watch-source-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 4px 2px;
+  gap: 12px;
+}
+.watch-source-field { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.watch-source-field label { font-size: 12px; font-weight: 600; color: var(--room-muted); }
+.watch-source-field select {
+  min-width: 0;
+  width: clamp(140px, 21vw, 260px);
+  min-height: 40px;
+  padding: 8px 28px 8px 12px;
+  border: 1px solid var(--room-border);
+  border-radius: 8px;
+  background: var(--room-control);
+  color: var(--room-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.watch-room-clean .watch-source-auto { background: #e6c58e; color: #241c10; border-color: #e6c58e; }
+.watch-room-clean .watch-source-auto:hover { background: #f0d5a7; }
+
+.wp-cinema-room.watch-room-clean .wp-playback-tracker-bar,
+.wp-cinema-room.watch-room-clean .wp-tv-controls {
+  background: var(--room-control) !important;
+  border-color: var(--room-border) !important;
+  color: var(--room-text) !important;
+  box-shadow: none !important;
+}
+.watch-room-clean .wp-playback-time-label,
+.watch-room-clean .wp-playback-time-total,
+.watch-room-clean .wp-control-label { color: var(--room-muted) !important; }
+.watch-room-clean .wp-playback-time-value { color: var(--room-accent-text) !important; }
+
+@media (max-width: 640px) {
+  .wp-cinema-room.watch-room-clean { padding: 12px 8px 32px !important; }
+  .wp-cinema-room.watch-room-clean .wp-player-inner { padding: 8px !important; border-radius: 12px !important; }
+  .wp-cinema-room.watch-room-clean .wp-player-header { padding: 3px 2px 10px !important; gap: 7px; }
+  .watch-heading-group { gap: 7px; }
+  .watch-header-actions { gap: 6px; }
+  .watch-more-tools summary span { display: none; }
+  .watch-room-clean .watch-room-button, .watch-room-clean .watch-more-tools summary { min-height: 38px; padding: 7px 9px; }
+  .watch-source-field { flex: 1 1 100%; }
+  .watch-source-field select { flex: 1; width: 100%; }
+  .watch-source-actions { width: 100%; }
+  .watch-source-actions button { flex: 1; }
+  .wp-cinema-room.watch-room-clean .wp-launch-content { gap: 7px; }
+  .watch-launch-label { font-size: 13px; }
+}
+.watch-source-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 4px 0;
+  color: var(--room-accent-text);
+  font-size: 13px;
+}
+.watch-source-error svg { flex-shrink: 0; }

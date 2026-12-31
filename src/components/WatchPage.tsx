@@ -12,7 +12,6 @@ import {
   SkipForward,
   Heart,
   Share2,
-  Sparkles,
   Play,
   Check,
   X,
@@ -41,6 +40,7 @@ import {
 import { resilientFetchJson } from '../services/apiClient';
 import { createShareLink } from '../utils/shareLink';
 import { ShareLinkDialog } from './ShareLinkDialog';
+import './watch-room.css';
 
 function useDraggableScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -137,7 +137,6 @@ interface WatchPageProps {
   item: MediaItem;
   onBack: () => void;
   onBackToDetails?: () => void;
-  onSelectMedia: (item: MediaItem) => void;
   isFavorite: (id: string) => boolean;
   onToggleFavorite: (item: MediaItem) => void;
   showToast: (msg: string, type?: 'success' | 'info' | 'warning') => void;
@@ -145,8 +144,6 @@ interface WatchPageProps {
   initialSeason?: number;
   initialEpisode?: number;
   initialTime?: number;
-  theme?: 'dark' | 'light';
-  onToggleTheme?: () => void;
 }
 
 type ServerHealth = { latency: number; status: 'fast' | 'medium' | 'slow' | 'offline' | 'unknown'; working?: boolean };
@@ -155,7 +152,6 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   item,
   onBack,
   onBackToDetails,
-  onSelectMedia,
   isFavorite,
   onToggleFavorite,
   showToast,
@@ -163,16 +159,11 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   initialSeason = 1,
   initialEpisode = 1,
   initialTime = 0,
-  theme,
-  onToggleTheme,
 }) => {
   const savedRecord = getSavedPlayback(item.id, initialSeason, initialEpisode);
   const [playbackTime, setPlaybackTime] = useState<number>(() => {
     if (initialTime && initialTime > 5) return initialTime;
     return savedRecord ? savedRecord.currentTime : 0;
-  });
-  const [showResumePrompt, setShowResumePrompt] = useState<boolean>(() => {
-    return Boolean(savedRecord && savedRecord.currentTime > 15 && (!initialTime || initialTime === 0));
   });
   const [isResumed, setIsResumed] = useState<boolean>(Boolean(initialTime && initialTime > 15));
   const [isAutoSaved, setIsAutoSaved] = useState<boolean>(false);
@@ -184,6 +175,8 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const [showShieldModal, setShowShieldModal] = useState<boolean>(false);
   const [showCastModal, setShowCastModal] = useState<boolean>(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [showPlaybackControls, setShowPlaybackControls] = useState(false);
+  const moreToolsRef = useRef<HTMLDetailsElement>(null);
   const [strictSandbox, setStrictSandbox] = useState<boolean>(false);
   const [mediaUnavailable, setMediaUnavailable] = useState<boolean>(false);
   const [seasonDetails, setSeasonDetails] = useState<any>(null);
@@ -334,7 +327,6 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setIsPlayerStarted(true);
   };
 
-  const serverRibbonRef = useDraggableScroll<HTMLDivElement>();
   const seasonPillsRef = useDraggableScroll<HTMLDivElement>();
 
   // The imdbId derived from loaded details
@@ -505,7 +497,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setPlaybackTime(resumedPosition);
     setEmbedStartTime(resumedPosition);
     setIsResumed(initialTime > 15);
-    setShowResumePrompt(Boolean(savedPosition && savedPosition.currentTime > 15 && initialTime <= 5));
+    setShowPlaybackControls(false);
     setIsEmbedLoading(true);
     setIsPlayerStarted(false);
     setIsPlayerPositionSynced(false);
@@ -817,19 +809,26 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     };
   }, [isCssFullscreen]);
 
+  const startPlayback = (resume = true) => {
+    const position = resume ? playbackTime : 0;
+    if (!resume) clearPlayback(item.id, currentSeason, currentEpisode);
+    setPlaybackTime(position);
+    setEmbedStartTime(position);
+    setIsResumed(position > 5);
+    setIsPlayerStarted(true);
+    setIsEmbedLoading(true);
+    fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
+  };
+
+  const closeMoreTools = () => {
+    const menu = moreToolsRef.current;
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+  };
+
   const toggleFullscreen = async () => {
-    // If player hasn't started yet, auto-launch playback so the user isn't stuck on a poster screen
-    if (!isPlayerStarted) {
-      if (savedRecord && savedRecord.currentTime > 15) {
-        setPlaybackTime(savedRecord.currentTime);
-        setEmbedStartTime(savedRecord.currentTime);
-        setIsResumed(true);
-        setShowResumePrompt(false);
-      }
-      setIsPlayerStarted(true);
-      setIsEmbedLoading(true);
-      fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
-    }
+    if (!isPlayerStarted && !isUnreleasedTitle) startPlayback();
 
     const doc = document as any;
     const isCurrentlyFs = Boolean(
@@ -912,191 +911,37 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     (details?.trailerKey ? `https://www.youtube-nocookie.com/embed/${details.trailerKey}?autoplay=1&rel=0` : null);
 
   return (
-    <div className="wp-root wp-cinema-room">
-      {/* ── CINEMATIC AMBIENT GLOW BACKDROP ─────────────────────── */}
-      {backdropUrl && (
-        <div className="wp-cinema-ambient-glow">
-          <img src={backdropUrl} alt="" className="wp-cinema-ambient-img" />
-          <div className="wp-cinema-ambient-vignette" />
-        </div>
-      )}
-
+    <div className="wp-root wp-cinema-room watch-room-clean">
       <div ref={playerRef} className="wp-player-section wp-player-section--visible">
         <div className="wp-player-inner">
-          {/* Cinema Player Controls Ribbon */}
-          <div className="wp-player-header">
-            <div className="wp-player-header-left">
-              <button
-                type="button"
-                className="mdp-back-btn"
-                onClick={onBackToDetails || onBack}
-                title={onBackToDetails ? (isTv ? 'Back to TV Details' : 'Back to Movie Details') : 'Back to previous page'}
-                aria-label="Back"
-              >
-                <ArrowLeft size={16} />
-                <span>Back</span>
+          <header className="wp-player-header">
+            <div className="watch-heading-group">
+              <button type="button" className="watch-room-button" onClick={onBackToDetails || onBack} aria-label="Back">
+                <ArrowLeft size={18} />
               </button>
-
-              <div className="wp-mobile-header-title">
-                <span className="wp-live-dot" />
-                <span className="wp-mobile-title-text">{title}</span>
-                {isTv && (
-                  <span className="wp-ep-badge">S{currentSeason}:E{currentEpisode}</span>
-                )}
-              </div>
-
-              <div className="mdp-breadcrumbs desktop-only-breadcrumbs">
-                <span className="mdp-crumb-link" onClick={onBack} title="Go to Home">Browse</span>
-                <span className="mdp-crumb-sep">/</span>
-                <span className="mdp-crumb-link" onClick={onBack} title={`Browse ${isTv ? 'TV Shows' : 'Movies'}`}>
-                  {isTv ? 'TV Shows' : 'Movies'}
-                </span>
-                <span className="mdp-crumb-sep">/</span>
-                <span className="mdp-crumb-current" title={title}>
-                  <span className="wp-live-dot" />
-                  <span className="wp-cinema-now-playing-label">Now Playing: </span>
-                  <span className="wp-cinema-title-text">{title}</span>
-                </span>
-                {isTv && (
-                  <span className="wp-ep-badge">S{currentSeason} · E{currentEpisode}</span>
-                )}
+              <div className="watch-heading">
+                <h1 title={title}>{title}</h1>
+                <span>{isTv ? `Season ${currentSeason} · Episode ${currentEpisode}` : item.year || 'Movie'}</span>
               </div>
             </div>
-
-            <div className="wp-player-header-right">
-              {/* Next server button */}
-              <button
-                type="button"
-                className="wp-btn-hop"
-                onClick={handleNextServer}
-                title="Switch to next working stream server"
-              >
-                <SkipForward size={14} />
-                <span>Next Server</span>
-              </button>
-
-              <button
-                type="button"
-                className="wp-btn-ping"
-                onClick={handleAutoFind}
-                disabled={isChoosingServer || isUnreleasedTitle}
-                title="Find another reachable server"
-                aria-label="Auto-find server"
-              >
-                {isAutoSearching ? <Loader2 size={13} className="spin-icon" /> : <Zap size={13} />}
-                <span>{isChoosingServer ? 'Finding…' : 'Auto-Find'}</span>
-              </button>
-
-              {/* Cast to TV */}
-              <button
-                type="button"
-                className="wp-btn-cast"
-                onClick={() => setShowCastModal(true)}
-                title="Cast movie to Smart TV / Chromecast / AirPlay"
-                aria-label="Cast to TV"
-              >
-                <Cast size={15} />
-                <span>Cast to TV</span>
-              </button>
-
-              {/* uBlock Shield */}
-              <button
-                type="button"
-                className={`wp-btn-shield ${adShieldEnabled ? 'active' : ''}`}
-                onClick={() => setShowShieldModal(true)}
-                title="Ad Shield & uBlock Origin Lite Control"
-              >
-                <ShieldCheck size={16} color={adShieldEnabled ? '#10b981' : 'currentColor'} />
-              </button>
-
-              {/* Watchlist */}
-              <button
-                type="button"
-                className={`wp-btn-shield ${isFavorite(item.id) ? 'active-pink' : ''}`}
-                onClick={() => onToggleFavorite(item)}
-                title={isFavorite(item.id) ? 'Remove from Watchlist' : 'Save to Watchlist'}
-              >
-                <Heart size={15} fill={isFavorite(item.id) ? '#ec4899' : 'none'} color={isFavorite(item.id) ? '#ec4899' : 'currentColor'} />
-              </button>
-
-              {/* Share */}
-              <button type="button" className="wp-btn-shield" onClick={handleShare} title="Share 24h Watch Link">
-                <Share2 size={15} />
-              </button>
-
-              {/* Fullscreen */}
-              <button
-                type="button"
-                className={`wp-btn-shield ${(isFullscreen || isCssFullscreen) ? 'active' : ''}`}
-                onClick={toggleFullscreen}
-                title={(isFullscreen || isCssFullscreen) ? 'Exit Fullscreen' : 'Fullscreen'}
-                aria-label={(isFullscreen || isCssFullscreen) ? 'Exit Fullscreen' : 'Fullscreen'}
-              >
-                {(isFullscreen || isCssFullscreen) ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
-            </div>
-          </div>
-
-          {/* Cinema Resume Playback Prompt Banner */}
-          {showResumePrompt && savedRecord && savedRecord.currentTime > 15 && (
-            <div className="wp-resume-card">
-              <div className="wp-resume-card-left">
-                <div className="wp-resume-pulse-dot">
-                  <Clock size={16} color="#06b6d4" />
+            <div className="watch-header-actions">
+              <details ref={moreToolsRef} className="watch-more-tools" onKeyDown={event => { if (event.key === 'Escape') closeMoreTools(); }}>
+                <summary className="watch-room-button" aria-label="More playback options">
+                  <Sliders size={17} /><span>More</span>
+                </summary>
+                <div className="watch-more-panel">
+                  <button type="button" onClick={() => { setShowCastModal(true); closeMoreTools(); }}><Cast size={17} /> Cast to TV</button>
+                  <button type="button" onClick={() => { onToggleFavorite(item); closeMoreTools(); }}><Heart size={17} fill={isFavorite(item.id) ? 'currentColor' : 'none'} /> {isFavorite(item.id) ? 'Remove from Watchlist' : 'Add to Watchlist'}</button>
+                  <button type="button" onClick={() => { handleShare(); closeMoreTools(); }}><Share2 size={17} /> Share</button>
+                  <button type="button" onClick={() => { setShowShieldModal(true); closeMoreTools(); }}><ShieldCheck size={17} /> Ad Shield</button>
+                  {!isUnreleasedTitle && <button type="button" onClick={() => { setShowPlaybackControls(value => !value); closeMoreTools(); }}><Clock size={17} /> {showPlaybackControls ? 'Hide playback position' : 'Playback position'}</button>}
                 </div>
-                <div className="wp-resume-card-info">
-                  <h4 className="wp-resume-card-title">
-                    Resume where you left off?
-                  </h4>
-                  <p className="wp-resume-card-desc">
-                    You stopped watching at <strong className="wp-resume-time-tag">{formatPlaybackTime(savedRecord.currentTime)}</strong> ({savedRecord.progress}% completed).
-                  </p>
-                </div>
-              </div>
-              <div className="wp-resume-card-actions">
-                <button
-                  type="button"
-                  className="wp-resume-btn wp-resume-btn--primary"
-                  onClick={() => {
-                    setPlaybackTime(savedRecord.currentTime);
-                    setEmbedStartTime(savedRecord.currentTime);
-                    setIsResumed(true);
-                    setIsPlayerStarted(true);
-                    setIsEmbedLoading(true);
-                    setShowResumePrompt(false);
-                    fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
-                    showToast(`▶ Resumed playback at ${formatPlaybackTime(savedRecord.currentTime)}`, 'success');
-                  }}
-                >
-                  <Play size={14} fill="currentColor" />
-                  <span>Resume at {formatPlaybackTime(savedRecord.currentTime)}</span>
-                </button>
-                <button
-                  type="button"
-                  className="wp-resume-btn wp-resume-btn--secondary"
-                  onClick={() => {
-                    setPlaybackTime(0);
-                    setEmbedStartTime(0);
-                    setIsResumed(false);
-                    clearPlayback(item.id, currentSeason, currentEpisode);
-                    setShowResumePrompt(false);
-                    showToast('Restarting from the beginning (0:00)', 'info');
-                  }}
-                >
-                  <RotateCcw size={13} />
-                  <span>Start Over (0:00)</span>
-                </button>
-                <button
-                  type="button"
-                  className="wp-resume-card-close"
-                  onClick={() => setShowResumePrompt(false)}
-                  title="Dismiss banner"
-                >
-                  <X size={14} />
-                </button>
-              </div>
+              </details>
+              <button type="button" className="watch-room-button" onClick={toggleFullscreen} aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
+                {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+              </button>
             </div>
-          )}
+          </header>
 
           {/* Video Frame */}
           <div
@@ -1239,28 +1084,11 @@ export const WatchPage: React.FC<WatchPageProps> = ({
             {!isUnreleasedTitle && !isPlayingTrailer && !isPlayerStarted && (
               <div className="wp-launch-screen">
                 <div className="wp-launch-content">
-                  <span className="wp-launch-kicker">Now streaming</span>
-                  <h1>{title}</h1>
-                  <p>{isTv ? `Season ${currentSeason} · Episode ${currentEpisode}` : details?.releaseDate?.slice(0, 4) || 'Movie'}</p>
-                  <button
-                    type="button"
-                    className="wp-launch-play"
-                    onClick={() => {
-                      if (savedRecord && savedRecord.currentTime > 15) {
-                        setPlaybackTime(savedRecord.currentTime);
-                        setEmbedStartTime(savedRecord.currentTime);
-                        setIsResumed(true);
-                        setShowResumePrompt(false);
-                      }
-                      setIsPlayerStarted(true);
-                      setIsEmbedLoading(true);
-                      fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
-                    }}
-                    aria-label={`Play ${title}`}
-                  >
+                  <button type="button" className="wp-launch-play" onClick={() => startPlayback()} aria-label={playbackTime > 15 ? `Resume ${title}` : `Play ${title}`}>
                     <Play size={32} fill="currentColor" />
                   </button>
-                  <span className="wp-launch-hint">Press play to start watching</span>
+                  <span className="watch-launch-label">{playbackTime > 15 ? `Resume at ${formatPlaybackTime(playbackTime)}` : 'Play now'}</span>
+                  {playbackTime > 15 && <button type="button" className="watch-restart" onClick={() => startPlayback(false)}>Start over</button>}
                 </div>
               </div>
             )}
@@ -1299,67 +1127,37 @@ export const WatchPage: React.FC<WatchPageProps> = ({
             />}
           </div>
 
-          {/* Media Unavailable Recovery Banner (Only for released titles where a server failed) */}
           {mediaUnavailable && !isUnreleasedTitle && (
-            <div className="wp-unavailable-bar">
-              <span className="wp-unavailable-icon">⚠️</span>
-              <span className="wp-unavailable-text">
-                <strong>Media Unavailable</strong> on {SERVER_PROVIDERS.find(p => p.key === activeServerKey)?.name || activeServerKey}.
-                Try another source:
-              </span>
-              <div className="wp-unavailable-actions">
-                <button
-                  type="button"
-                  className="wp-unavail-btn wp-unavail-btn--primary"
-                  onClick={() => chooseManualServer('multiembed')}
-                >
-                  <Sparkles size={12} /> MultiEmbed (15+ Sources)
+            <p className="watch-source-error" role="status">
+              <AlertTriangle size={16} /> This server couldn’t load the video. Try another server below.
+            </p>
+          )}
+
+          {!isUnreleasedTitle && (
+            <div className="watch-source-bar">
+              <div className="watch-source-field">
+                <label htmlFor="watch-server">Server</label>
+                <select id="watch-server" value={activeServerKey} onChange={event => chooseManualServer(event.target.value)}>
+                  {SERVER_PROVIDERS.map(provider => {
+                    const ping = serverPings[provider.key];
+                    const status = ping?.status === 'offline' ? ' · Offline' : ping && ping.status !== 'unknown' ? ` · ${ping.latency}ms` : '';
+                    return <option key={provider.key} value={provider.key}>{provider.name}{status}</option>;
+                  })}
+                </select>
+              </div>
+              <div className="watch-source-actions">
+                <button type="button" className="watch-room-button watch-source-auto" onClick={handleAutoFind} disabled={isChoosingServer}>
+                  {isAutoSearching ? <Loader2 size={16} className="spin-icon" /> : <Zap size={16} />}
+                  {isChoosingServer ? 'Finding…' : 'Auto-Find'}
                 </button>
-                <button
-                  type="button"
-                  className="wp-unavail-btn"
-                  onClick={() => chooseManualServer('vidsrcto')}
-                >
-                  vidsrc.mov
-                </button>
-                <button
-                  type="button"
-                  className="wp-unavail-btn"
-                  onClick={() => chooseManualServer('videasy')}
-                >
-                  Videasy
-                </button>
-                <button
-                  type="button"
-                  className="wp-unavail-btn"
-                  onClick={handleAutoFind}
-                >
-                  <Zap size={12} /> Auto-Find
-                </button>
-                <button
-                  type="button"
-                  className="wp-unavail-close"
-                  onClick={() => setMediaUnavailable(false)}
-                  title="Dismiss"
-                >
-                  ✕
+                <button type="button" className="watch-room-button" onClick={handleNextServer} disabled={isChoosingServer}>
+                  <SkipForward size={16} /> Next server
                 </button>
               </div>
             </div>
           )}
 
-          {/* Unreleased title ribbon notification */}
-          {isUnreleasedTitle && (
-            <div className="wp-unreleased-ribbon-note">
-              <Clock size={14} color="#f59e0b" />
-              <span>
-                <strong>Unreleased Cinema Title:</strong> All 9 streaming servers are standing by. Live streams will unlock automatically upon theatrical and digital release ({unreleasedReleaseDate ? new Date(unreleasedReleaseDate).toLocaleDateString() : 'TBA'}).
-              </span>
-            </div>
-          )}
-
-          {/* Cinema Live Playback Timestamp & Resume Tracker Bar */}
-          {!isUnreleasedTitle && (
+          {!isUnreleasedTitle && showPlaybackControls && (
             <div className="wp-playback-tracker-bar">
               <div className="wp-playback-tracker-left">
                 <Clock size={15} color="#06b6d4" />
@@ -1456,37 +1254,6 @@ export const WatchPage: React.FC<WatchPageProps> = ({
               </div>
             </div>
           )}
-
-          {/* Quick Server Switcher Bar with Health Indicators */}
-          <div className="wp-server-ribbon" ref={serverRibbonRef}>
-            {SERVER_PROVIDERS.map((provider) => {
-              const ping = serverPings[provider.key];
-              const isActive = activeServerKey === provider.key;
-              const isBest = autoSelectedInfo?.key === provider.key;
-
-              return (
-                <button
-                  key={provider.key}
-                  type="button"
-                  className={`wp-server-pill ${isActive ? 'active' : ''} ${isBest ? 'wp-server-pill--best' : ''} ${ping?.status === 'offline' ? 'wp-server-pill--offline' : ''}`}
-                  onClick={() => {
-                    chooseManualServer(provider.key);
-                  }}
-                  title={ping?.status === 'offline' ? `${provider.name} reported unavailable` : `Switch to ${provider.name}`}
-                >
-                  {isBest && <Sparkles size={11} color="#f59e0b" style={{ marginRight: '4px' }} />}
-                  <span>{provider.name}</span>
-                  {ping && (
-                    <span
-                      className={`wp-server-ping wp-server-ping--${ping.status}`}
-                    >
-                      {ping.status === 'unknown' ? 'Unknown' : ping.status === 'offline' ? 'Offline' : `${ping.latency}ms`}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
 
           {/* TV Controls (if TV series) */}
           {isTv && (
@@ -1673,47 +1440,6 @@ export const WatchPage: React.FC<WatchPageProps> = ({
           )}
         </div>
       </div>
-
-      <section className="wp-compact-details" aria-label="Movie details">
-        <div className="wp-compact-title-row">
-          <div>
-            <span className="wp-compact-type">{isTv ? 'TV SERIES' : 'FEATURE FILM'}</span>
-            <h2>{title}</h2>
-          </div>
-          {details?.rating && <span className="wp-compact-rating">★ {details.rating}</span>}
-        </div>
-        <p className="wp-compact-overview">
-          {details?.overview || item.overview || 'Select play to begin streaming this title.'}
-        </p>
-
-        {details?.similar && details.similar.length > 0 && (
-          <div className="wp-compact-similar">
-            <div className="wp-compact-section-heading">
-              <span>Recommended for you</span>
-              <small>{details.similar.length} titles</small>
-            </div>
-            <div className="wp-compact-poster-grid">
-              {details.similar.slice(0, 12).map((similar) => (
-                <button
-                  key={`${similar.mediaType}-${similar.id}`}
-                  type="button"
-                  className="wp-compact-poster-card"
-                  onClick={() => onSelectMedia(similar)}
-                  title={`Open ${similar.title}`}
-                >
-                  {similar.poster ? (
-                    <img src={similar.poster} alt={similar.title} loading="lazy" />
-                  ) : (
-                    <span className="wp-compact-poster-fallback">{similar.title.slice(0, 1)}</span>
-                  )}
-                  <span className="wp-compact-poster-title">{similar.title}</span>
-                  <span className="wp-compact-poster-meta">{similar.year || (similar.mediaType === 'tv' ? 'Series' : 'Movie')}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
 
       {/* Ad Shield & uBlock Origin Control Modal */}
       {showShieldModal && (
