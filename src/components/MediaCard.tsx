@@ -74,6 +74,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
             onToggleFavorite(item);
           }}
           title={isFavorite ? 'Remove from Watchlist' : 'Add to Watchlist'}
+          aria-label={isFavorite ? `Remove ${item.title} from Watchlist` : `Add ${item.title} to Watchlist`}
         >
           <Heart size={15} fill={isFavorite ? 'currentColor' : 'none'} />
         </button>

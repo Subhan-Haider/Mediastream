@@ -1,0 +1,192 @@
+.watchlist-page {
+  --wl-ink: #f6efe3;
+  --wl-muted: #c1b7a7;
+  --wl-surface: #191816;
+  --wl-raised: #24211d;
+  --wl-border: #453e34;
+  --wl-accent: #edc992;
+  --wl-tint: #392b1c;
+  --wl-shadow: #0003;
+  width: min(100%, 1440px);
+  min-height: 60svh;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 54px) clamp(14px, 4vw, 56px) 64px;
+  color: var(--wl-ink);
+}
+
+[data-theme='light'] .watchlist-page {
+  --wl-ink: #211a14;
+  --wl-muted: #65574b;
+  --wl-surface: #fffdfa;
+  --wl-raised: #f8f3eb;
+  --wl-border: #e9ded0;
+  --wl-accent: #784920;
+  --wl-tint: #f2e0c6;
+  --wl-shadow: #6e503415;
+}
+
+.watchlist-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+  min-height: clamp(138px, 15vw, 192px);
+  padding: clamp(18px, 3.2vw, 42px);
+  border: 1px solid var(--wl-border);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 100% 0, var(--wl-tint), transparent 72%), var(--wl-surface);
+  box-shadow: 0 12px 36px var(--wl-shadow);
+}
+
+.watchlist-heading-content {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.4vw, 24px);
+}
+
+.watchlist-heading-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: clamp(46px, 5vw, 64px);
+  height: clamp(46px, 5vw, 64px);
+  place-items: center;
+  border: 1px solid var(--wl-border);
+  border-radius: 16px;
+  background: var(--wl-raised);
+  color: var(--wl-accent);
+}
+
+.watchlist-heading h1 {
+  margin: 0;
+  color: var(--wl-ink);
+  font-size: clamp(2rem, 4.6vw, 3.8rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.055em;
+}
+
+.watchlist-heading p,
+.watchlist-empty p {
+  margin: 6px 0 0;
+  color: var(--wl-muted);
+  font-size: .92rem;
+}
+
+.watchlist-browse,
+.watchlist-filters button,
+.watchlist-sort select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--wl-border);
+  border-radius: 9px;
+  background: var(--wl-surface);
+  color: var(--wl-ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.watchlist-browse:hover,
+.watchlist-filters button:hover,
+.watchlist-sort select:hover { background: var(--wl-raised); }
+
+.watchlist-page :is(button, select):focus-visible {
+  outline: 2px solid var(--wl-accent);
+  outline-offset: 3px;
+}
+
+.watchlist-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: clamp(20px, 3vw, 32px) 0 18px;
+}
+
+.watchlist-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.watchlist-filters button[aria-pressed='true'] {
+  background: var(--wl-tint);
+  color: var(--wl-accent);
+}
+
+.watchlist-filters button span { color: var(--wl-muted); font-variant-numeric: tabular-nums; }
+
+.watchlist-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--wl-muted);
+  font-size: .8rem;
+}
+
+.watchlist-sort select { display: block; }
+
+.watchlist-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  column-gap: clamp(12px, 2vw, 24px);
+  row-gap: clamp(20px, 2.5vw, 32px);
+}
+
+.watchlist-poster-grid .clean-media-card { min-width: 0; }
+.watchlist-poster-grid .clean-media-card:hover { transform: translateY(-3px); filter: none; }
+.watchlist-poster-grid .card-poster-container { border-radius: 12px; }
+.watchlist-poster-grid .card-type-chip { display: none; }
+.watchlist-poster-grid .card-heart-btn.active {
+  background: var(--wl-tint) !important;
+  color: var(--wl-accent) !important;
+  border: 1px solid var(--wl-border) !important;
+}
+.watchlist-poster-grid .card-heart-btn:focus-visible { outline-color: #fff; outline-offset: 2px; }
+.watchlist-poster-grid .card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.35;
+  color: var(--wl-ink) !important;
+}
+.watchlist-poster-grid .card-sub-meta,
+.watchlist-poster-grid .card-servers-hint { color: var(--wl-muted) !important; }
+.watchlist-poster-grid .card-sub-meta { justify-content: flex-start; gap: 8px; }
+.watchlist-poster-grid .card-sub-meta span + span::before { content: "\2022"; margin-right: 8px; }
+
+.watchlist-empty {
+  margin-top: 24px;
+  padding: clamp(28px, 7vw, 72px) 18px;
+  border: 1px solid var(--wl-border);
+  border-radius: 18px;
+  background: var(--wl-surface);
+  text-align: center;
+}
+
+.watchlist-empty h2 { margin: 0; }
+.watchlist-empty .watchlist-browse { margin-top: 16px; }
+
+@media (max-width: 635px) {
+  .watchlist-poster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .watchlist-heading { align-items: center; }
+}
+@media (max-width: 430px) {
+  .watchlist-poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .watchlist-heading { border-radius: 16px; }
+  .watchlist-filters button { gap: 5px; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watchlist-poster-grid .clean-media-card { transition: none; }
+  .watchlist-poster-grid .clean-media-card:hover { transform: none; }
+}

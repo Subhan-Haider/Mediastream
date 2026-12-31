@@ -27,6 +27,7 @@ const MovieDetailsPage = React.lazy(() => import('./components/MovieDetailsPage'
 const CastProfilePage = React.lazy(() => import('./components/CastProfilePage').then((module) => ({ default: module.CastProfilePage })));
 const LegalPage = React.lazy(() => import('./components/LegalPage').then((module) => ({ default: module.LegalPage })));
 const TvRoomPage = React.lazy(() => import('./components/TvRoomPage').then((module) => ({ default: module.TvRoomPage })));
+const WatchlistPage = React.lazy(() => import('./components/WatchlistPage').then((module) => ({ default: module.WatchlistPage })));
 
 const THEME_KEY = 'Mediastream_theme';
 const WATCHLIST_KEY = 'Mediastream_watchlist';
@@ -821,10 +822,10 @@ export const App: React.FC = () => {
     id: w.id,
     title: w.title,
     mediaType: w.mediaType,
-    year: w.year || '2025',
+    year: w.year || '',
     poster: w.poster,
-    overview: w.overview || 'Saved in your Watchlist.',
-    rating: w.rating || '8.5',
+    overview: w.overview || '',
+    rating: w.rating || null,
   }));
 
   const handleSelectNav = (nav: 'home' | 'movies' | 'tv' | 'watchlist') => {
@@ -1162,36 +1163,12 @@ export const App: React.FC = () => {
           />
 
         ) : activeNav === 'watchlist' ? (
-          /* ── Watchlist Page ── */
-          <div className="search-results-gallery">
-            <div className="search-results-header">
-              <h2 className="search-results-title">
-                ❤️ <span className="gradient-text">My Watchlist</span>
-              </h2>
-              <span className="search-results-count">{watchlist.length} Saved</span>
-            </div>
-            {watchlist.length === 0 ? (
-              <div className="state-box">
-                <Heart size={44} color="#ec4899" style={{ marginBottom: '10px' }} />
-                <h4 className="state-title">Your Watchlist is Empty</h4>
-                <p className="state-desc">
-                  Click the heart icon on any movie or TV series card to bookmark it for later!
-                </p>
-              </div>
-            ) : (
-              <div className="media-grid">
-                {watchlistAsMediaItems.map((item) => (
-                  <MediaCard
-                    key={`${item.id}-${item.mediaType}`}
-                    item={item}
-                    isFavorite={isFavorite(item.id)}
-                    onToggleFavorite={handleToggleFavorite}
-                    onPlay={handleSelectMedia}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+          <WatchlistPage
+            items={watchlistAsMediaItems}
+            onBrowse={() => handleSelectNav('home')}
+            onSelect={handleSelectMedia}
+            onRemove={handleToggleFavorite}
+          />
 
         ) : (
           /* ── Home Page (Hero + Category Strip + Continue Watching + Rows + Trust Ribbon) ── */
