@@ -144,20 +144,14 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          {/* 3. Center Brand Emblem & Logo */}
-          <div
+          <button
+            type="button"
             className="loot-footer-brand-center"
             onClick={() => handleNavClick('home')}
             title="Return to Mediastream Home"
           >
-            <div className="loot-footer-icon-wrap">
-              <BrandLogo size={42} />
-            </div>
-            <h2 className="loot-footer-brand-title">
-              <span className="brand-primary">Media</span>
-              <span className="brand-accent">stream</span>
-            </h2>
-          </div>
+            <BrandLogo size={42} showText />
+          </button>
 
           {/* 4. Thin Divider */}
           <hr className="loot-footer-divider" />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Tv, RotateCcw, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
+import { RotateCcw, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
 import { SERVER_PROVIDERS, buildServerUrl } from '../constants';
+import { BrandLogo } from './BrandLogo';
 
 interface TvMediaState {
   id: string | number;
@@ -208,10 +209,8 @@ export const TvRoomPage: React.FC<TvRoomPageProps> = ({ theme, onToggleTheme }) 
         <div className="tv-standby-screen">
           <header className="tv-standby-header">
             <div className="tv-brand-pill">
-              <span className="tv-brand-icon"><Tv size={22} aria-hidden="true" /></span>
-              <span className="tv-brand-text-lg">
-                Media<span>stream</span> TV
-              </span>
+              <BrandLogo size={34} showText />
+              <span className="tv-brand-text-lg">TV</span>
             </div>
             <div className="tv-standby-actions">
               <div className="tv-status-badge" data-status={pairingStatus} role="status">

@@ -84,11 +84,7 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
                 onClose();
               }}
             >
-              <BrandLogo size={32} className="sidebar-logo-icon-wrap" />
-              <div className="sidebar-brand-text">
-                <span className="brand-primary">Media</span>
-                <span className="brand-accent">stream</span>
-              </div>
+              <BrandLogo size={32} showText />
             </div>
 
             <button

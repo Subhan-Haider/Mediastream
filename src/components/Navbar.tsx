@@ -73,11 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Go to home"
             aria-label="Mediastream home"
           >
-            <BrandLogo size={34} className="nav-logo-icon-wrap" />
-            <div className="nav-brand-text">
-              <span className="brand-primary">Media</span>
-              <span className="brand-accent">stream</span>
-            </div>
+            <BrandLogo size={34} showText />
           </button>
         </div>
 

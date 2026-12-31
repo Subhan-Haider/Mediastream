@@ -98,7 +98,7 @@
 }
 .tv-standby-header { justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .tv-brand-pill, .tv-standby-actions { gap: clamp(7px, 1.2vw, 14px); }
-.tv-brand-icon, .tv-theme-toggle {
+.tv-theme-toggle {
   display: grid;
   width: 44px;
   height: 44px;
@@ -109,8 +109,7 @@
   background: var(--tv-surface);
   color: var(--tv-accent);
 }
-.tv-brand-text-lg { font-size: clamp(1.12rem, 2vw, 1.8rem); font-weight: 800; letter-spacing: -.04em; }
-.tv-brand-text-lg > span { color: var(--tv-accent); }
+.tv-brand-text-lg { color: var(--tv-accent); font-size: clamp(1.12rem, 2vw, 1.55rem); font-weight: 750; letter-spacing: -.04em; }
 .tv-theme-toggle { cursor: pointer; }
 .tv-theme-toggle:hover { background: var(--tv-inset); }
 .tv-theme-toggle:focus-visible { outline: 2px solid var(--tv-accent); outline-offset: 3px; }

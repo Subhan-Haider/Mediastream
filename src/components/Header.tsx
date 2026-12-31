@@ -12,10 +12,9 @@ export const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, onResetToH
   return (
     <header className="app-header">
       <div className="brand-section" onClick={onResetToHome}>
-        <BrandLogo size={38} className="brand-logo-icon-wrap" />
         <div>
           <h1 className="brand-title">
-            <span className="brand-primary">Media</span><span className="gradient-text">stream</span>
+            <BrandLogo size={38} showText />
           </h1>
           <p className="brand-subtitle">Discover movies and TV shows</p>
         </div>

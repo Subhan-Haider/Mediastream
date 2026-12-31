@@ -17688,6 +17688,17 @@ body {
   }
 }
 
+.sr-brand-wordmark {
+  display: block;
+  max-width: 40vw;
+  height: auto;
+  object-fit: contain;
+}
+
+[data-theme='dark'] .sr-brand-wordmark {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 /* ── Mediastream New Logo Micro-Interactions & Placement ── */
 .nav-logo-icon-wrap,
 .sidebar-logo-icon-wrap,
@@ -17951,9 +17962,10 @@ body {
 /* Center Brand Section */
 .loot-footer-brand-center {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   user-select: none;
   margin-bottom: 4px;
@@ -17962,37 +17974,6 @@ body {
 
 .loot-footer-brand-center:hover {
   transform: scale(1.04);
-}
-
-.loot-footer-icon-wrap {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.1));
-  transition: filter 0.25s ease, transform 0.25s ease;
-}
-
-[data-theme='dark'] .loot-footer-icon-wrap {
-  filter: drop-shadow(0 4px 16px rgba(245, 158, 11, 0.25));
-}
-
-.loot-footer-brand-center:hover .loot-footer-icon-wrap {
-  transform: translateY(-2px);
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.18));
-}
-
-[data-theme='dark'] .loot-footer-brand-center:hover .loot-footer-icon-wrap {
-  filter: drop-shadow(0 6px 20px rgba(245, 158, 11, 0.4));
-}
-
-.loot-footer-brand-title {
-  font-size: 1.72rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  line-height: 1.1;
 }
 
 /* Thin Divider */

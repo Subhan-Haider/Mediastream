@@ -19,20 +19,18 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   onClick,
   title = 'Mediastream',
 }) => {
-  const imgSrc = size <= 34 ? '/logo-badge-64.png' : size <= 128 ? '/logo-badge-128.png' : '/logo-badge.png';
-
   return (
-    <div
+    <span
       className={`sr-brand-logo-container ${onClick ? 'cursor-pointer' : ''} ${className}`}
       style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', ...style }}
       onClick={onClick}
       title={title}
     >
       <img
-        src={imgSrc}
+        src="/mediastream-mark.png"
         width={size}
         height={size}
-        alt={title}
+        alt={showText ? '' : title}
         className="sr-brand-logo-img"
         style={{
           width: `${size}px`,
@@ -47,11 +45,15 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       />
 
       {showText && (
-        <span className={`sr-brand-logo-text ${textClassName}`}>
-          <span className="brand-primary">Media</span>
-          <span className="brand-accent">stream</span>
-        </span>
+        <img
+          src="/mediastream-wordmark.png"
+          className={`sr-brand-wordmark ${textClassName}`}
+          width={640}
+          height={88}
+          style={{ width: Math.round(size * 4.45) }}
+          alt={title}
+        />
       )}
-    </div>
+    </span>
   );
 };
