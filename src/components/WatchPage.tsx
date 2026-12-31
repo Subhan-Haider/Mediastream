@@ -147,6 +147,8 @@ interface WatchPageProps {
   onToggleTheme?: () => void;
 }
 
+type ServerHealth = { latency: number; status: 'fast' | 'medium' | 'slow' | 'offline' | 'unknown'; working?: boolean };
+
 export const WatchPage: React.FC<WatchPageProps> = ({
   item,
   onBack,
@@ -201,17 +203,20 @@ export const WatchPage: React.FC<WatchPageProps> = ({
 
   // Player state
   const [activeServerKey, setActiveServerKey] = useState<string>('vidsrcto');
+  const [embedImdbId, setEmbedImdbId] = useState<string | null>(item.imdbId || null);
   const [iframeReloadKey, setIframeReloadKey] = useState(0);
   const [currentSeason, setCurrentSeason] = useState<number>(initialSeason);
   const [currentEpisode, setCurrentEpisode] = useState<number>(initialEpisode);
   const [embedStartTime, setEmbedStartTime] = useState<number>(initialTime > 5 ? initialTime : 0);
-  const [serverPings, setServerPings] = useState<Record<string, { latency: number; status: 'fast' | 'medium' | 'slow' | 'offline'; working?: boolean }>>({});
+  const [serverPings, setServerPings] = useState<Record<string, ServerHealth>>({});
   const [isAutoSearching, setIsAutoSearching] = useState<boolean>(false);
+  const [isChoosingServer, setIsChoosingServer] = useState(false);
   const [autoSelectedInfo, setAutoSelectedInfo] = useState<{ name: string; latency: number; key: string } | null>(null);
   const [verifiedWorkingServers, setVerifiedWorkingServers] = useState<string[]>([]);
   const [isEmbedLoading, setIsEmbedLoading] = useState<boolean>(true);
   const [isPlayerStarted, setIsPlayerStarted] = useState<boolean>(false);
   const [failedServers, setFailedServers] = useState<Set<string>>(new Set());
+  const failedServersRef = useRef(new Set<string>());
   const activeServerKeyRef = useRef(activeServerKey);
   activeServerKeyRef.current = activeServerKey;
   const isPlayerStartedRef = useRef(isPlayerStarted);
@@ -219,6 +224,16 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const isEmbedLoadingRef = useRef(isEmbedLoading);
   isEmbedLoadingRef.current = isEmbedLoading;
   const lastPositionSaveAtRef = useRef(0);
+
+  const updateFailedServers = (next: Set<string>) => {
+    failedServersRef.current = next;
+    setFailedServers(next);
+  };
+
+  const markServerFailed = (key: string) => {
+    updateFailedServers(new Set(failedServersRef.current).add(key));
+    setMediaUnavailable(true);
+  };
 
   const selectServer = (serverKey: string, force = false, reloadIfActive = false) => {
     if (activeServerKeyRef.current === serverKey) {
@@ -294,12 +309,33 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   const [isCssFullscreen, setIsCssFullscreen] = useState<boolean>(false);
   const failoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const serverSearchGenerationRef = useRef(0);
+  const serverSearchAbortRef = useRef<AbortController | null>(null);
+
+  const cancelServerSearch = () => {
+    serverSearchGenerationRef.current += 1;
+    serverSearchAbortRef.current?.abort();
+    serverSearchAbortRef.current = null;
+    setIsChoosingServer(false);
+    setIsAutoSearching(false);
+  };
+
+  const chooseManualServer = (key: string) => {
+    cancelServerSearch();
+    setAutoSelectedInfo(null);
+    setEmbedImdbId(details?.imdbId || item.imdbId || null);
+    const next = new Set(failedServersRef.current);
+    next.delete(key);
+    updateFailedServers(next);
+    selectServer(key, true, true);
+    setMediaUnavailable(false);
+    setIsPlayerStarted(true);
+  };
 
   const serverRibbonRef = useDraggableScroll<HTMLDivElement>();
   const seasonPillsRef = useDraggableScroll<HTMLDivElement>();
 
   // The imdbId derived from loaded details
-  const imdbId = details?.imdbId || null;
+  const imdbId = details?.imdbId || item.imdbId || null;
 
   // Anti-clickjacking window blur guard
   useEffect(() => {
@@ -315,167 +351,149 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     return () => window.removeEventListener('blur', handleWindowBlur);
   }, [adShieldEnabled]);
 
-  //  Fast Background Working Server Race (<350ms): connects & plays immediately on first working server
+  // Pick a candidate before mounting the iframe, then finish the remaining checks in the background.
   const fastAutoConnectWorkingServer = async (targetImdbId?: string | null, quiet = false, targetSeason = currentSeason, targetEpisode = currentEpisode, forceRefresh = false, forceSelect = false) => {
+    serverSearchAbortRef.current?.abort();
+    const controller = new AbortController();
+    serverSearchAbortRef.current = controller;
     const requestId = ++serverSearchGenerationRef.current;
-    const serverAtSearchStart = activeServerKeyRef.current;
+    const isCurrent = () => requestId === serverSearchGenerationRef.current && !controller.signal.aborted;
+    const excluded = new Set(failedServersRef.current);
+    if (forceSelect && isPlayerStartedRef.current) excluded.add(activeServerKeyRef.current);
+    setIsChoosingServer(true);
     setIsAutoSearching(true);
+    setAutoSelectedInfo(null);
+    setServerPings({});
+    setVerifiedWorkingServers([]);
     setMediaUnavailable(false);
-    if (!quiet) showToast(' Scanning streams for fastest working server…', 'info');
+    setIsEmbedLoading(true);
+    if (!quiet) showToast('Finding a reachable server…', 'info');
 
-    const type = item.mediaType || 'movie';
+    const params = new URLSearchParams({
+      id: item.id,
+      type: item.mediaType || 'movie',
+      season: String(targetSeason),
+      episode: String(targetEpisode),
+    });
     const effectiveImdbId = targetImdbId !== undefined ? targetImdbId : imdbId;
-    const imdbParam = effectiveImdbId ? `&imdbId=${encodeURIComponent(effectiveImdbId)}` : '';
-    const refreshParam = forceRefresh ? '&refresh=1' : '';
+    setEmbedImdbId(effectiveImdbId || null);
+    if (effectiveImdbId) params.set('imdbId', effectiveImdbId);
+    if (forceRefresh) params.set('refresh', '1');
+    if (excluded.size > 0) params.set('exclude', [...excluded].join(','));
+
+    const readReport = async (endpoint: string, timeout: number) => {
+      const request = new AbortController();
+      const cancel = () => request.abort();
+      controller.signal.addEventListener('abort', cancel, { once: true });
+      if (controller.signal.aborted) cancel();
+      const timer = setTimeout(cancel, timeout);
+      try {
+        const response = await fetch(`${endpoint}?${params}`, { signal: request.signal });
+        if (!response.ok) throw new Error(`Server scan returned HTTP ${response.status}`);
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+        controller.signal.removeEventListener('abort', cancel);
+      }
+    };
+
+    const eligible = (key: string) => SERVER_PROVIDERS.some((provider) => provider.key === key) &&
+      !excluded.has(key) && !failedServersRef.current.has(key);
+    let selected = false;
+    let reportedHealth: Record<string, ServerHealth> = {};
+
+    const chooseCandidate = (key: string, name: string, latency: number) => {
+      if (!isCurrent() || !eligible(key)) return false;
+      selectServer(key, true, true);
+      setAutoSelectedInfo({ key, name, latency });
+      setIsChoosingServer(false);
+      setMediaUnavailable(false);
+      if (!quiet) showToast(`Trying ${name} (${latency}ms response)`, 'info');
+      selected = true;
+      return true;
+    };
+
+    const applyUnreleased = (report: any) => {
+      if (!report?.unreleased || !isCurrent()) return false;
+      setIsUnreleasedTitle(true);
+      setUnreleasedStatus(report.status || 'Upcoming');
+      setUnreleasedReleaseDate(report.releaseDate || null);
+      if (report.trailerEmbedUrl) setUnreleasedTrailerUrl(report.trailerEmbedUrl);
+      setIsEmbedLoading(false);
+      setMediaUnavailable(false);
+      setAutoSelectedInfo(null);
+      setServerPings({});
+      setVerifiedWorkingServers([]);
+      return true;
+    };
 
     try {
-      // 1. Race top candidate servers concurrently (<350ms)
-      const fastRes = await fetch(
-        `/api/fast-server?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}&season=${targetSeason}&episode=${targetEpisode}${imdbParam}${refreshParam}`,
-        { signal: AbortSignal.timeout(2500) }
-      );
-      if (fastRes.ok) {
-        const fastData = await fastRes.json();
-        if (requestId !== serverSearchGenerationRef.current) return;
-        if (fastData.unreleased) {
-          setIsUnreleasedTitle(true);
-          setUnreleasedStatus(fastData.status || 'Upcoming');
-          setUnreleasedReleaseDate(fastData.releaseDate || null);
-          if (fastData.trailerEmbedUrl) {
-            setUnreleasedTrailerUrl(fastData.trailerEmbedUrl);
+      try {
+        const quick = await readReport('/api/fast-server', 6500);
+        if (!isCurrent()) return;
+        if (applyUnreleased(quick)) return;
+        if (quick?.key && !quick.fallback) chooseCandidate(quick.key, quick.name, quick.latency);
+      } catch (error) {
+        if (!isCurrent()) return;
+        console.warn('Quick server scan unavailable; continuing with full scan.', error);
+      }
+
+      try {
+        const report = await readReport('/api/check-servers', 10000);
+        if (!isCurrent()) return;
+        if (applyUnreleased(report)) return;
+        if (Array.isArray(report?.servers)) {
+          const reachable: { key: string; name: string; latency: number }[] = [];
+          for (const server of report.servers) {
+            if (!SERVER_PROVIDERS.some((provider) => provider.key === server.key)) continue;
+            reportedHealth[server.key] = {
+              latency: server.latency,
+              status: server.working ? server.status : server.statusCode === 0 || server.status === 'unknown' ? 'unknown' : 'offline',
+              working: server.working,
+            };
+            if (server.working) reachable.push(server);
           }
-          setMediaUnavailable(false);
-          setAutoSelectedInfo(null);
+          reachable.sort((a, b) => {
+            if (a.key === report.recommendedServerKey) return -1;
+            if (b.key === report.recommendedServerKey) return 1;
+            return a.latency - b.latency;
+          });
+          setServerPings(reportedHealth);
+          setVerifiedWorkingServers(reachable.map((server) => server.key));
+          if (!selected) {
+            const candidate = reachable.find((server) => eligible(server.key));
+            if (candidate) chooseCandidate(candidate.key, candidate.name, candidate.latency);
+          }
+        }
+      } catch (error) {
+        if (!isCurrent()) return;
+        console.warn('Full server scan unavailable.', error);
+      }
+
+      if (!selected && isCurrent()) {
+        // Unknown hosts may still be reachable from the browser. Try one before requiring a manual choice.
+        const candidate = SERVER_PROVIDERS.find((provider) => eligible(provider.key) && reportedHealth[provider.key]?.status !== 'offline');
+        if (candidate) {
+          selectServer(candidate.key, true, true);
+          if (!quiet) showToast(`No confirmed match yet. Trying ${candidate.name}.`, 'info');
+        } else {
           setIsEmbedLoading(false);
-          setIsAutoSearching(false);
-          return;
-        }
-
-        if (fastData.key && !fastData.fallback) {
-          setIsUnreleasedTitle(false);
-          // Do not let a late scan undo a manual choice made while it was running.
-          if (forceSelect || activeServerKeyRef.current === serverAtSearchStart) {
-            selectServer(fastData.key, forceSelect);
-          }
-          setAutoSelectedInfo({
-            name: fastData.name,
-            latency: fastData.latency,
-            key: fastData.key,
-          });
-          if (!quiet) {
-            showToast(` Auto-Connected to ${fastData.name} (${fastData.latency}ms)`, 'success');
-          }
+          setMediaUnavailable(true);
+          if (!quiet) showToast('No reachable server found. Choose a source or try again.', 'warning');
         }
       }
-    } catch (err) {
-      console.warn('Fast server race warning:', err);
     } finally {
-      if (requestId === serverSearchGenerationRef.current) setIsAutoSearching(false);
-    }
-
-    // Verify the initial quick match against the full provider check.
-    if (requestId === serverSearchGenerationRef.current) {
-      autoDiscoverWorkingServer(true, effectiveImdbId, targetSeason, targetEpisode, requestId, forceRefresh);
-    }
-  };
-
-  // Automatic Server Discovery & Health Check (full benchmark)
-  const autoDiscoverWorkingServer = async (quiet = false, currentImdbId?: string | null, targetSeason = currentSeason, targetEpisode = currentEpisode, existingRequestId?: number, forceRefresh = false) => {
-    const requestId = existingRequestId ?? ++serverSearchGenerationRef.current;
-    setIsAutoSearching(true);
-    if (!isPlayerStarted || isEmbedLoading) setMediaUnavailable(false);
-
-    const type = item.mediaType || 'movie';
-    const effectiveImdbId = currentImdbId !== undefined ? currentImdbId : imdbId;
-    const refreshParam = forceRefresh ? '&refresh=1' : '';
-    try {
-      const imdbParam = effectiveImdbId ? `&imdbId=${encodeURIComponent(effectiveImdbId)}` : '';
-      const res = await fetch(
-        `/api/check-servers?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}&season=${targetSeason}&episode=${targetEpisode}${imdbParam}${refreshParam}`
-      );
-      const data = await res.json();
-      if (requestId !== serverSearchGenerationRef.current) return;
-      if (data && data.unreleased) {
-        setIsUnreleasedTitle(true);
-        setUnreleasedStatus(data.status || 'Upcoming');
-        setUnreleasedReleaseDate(data.releaseDate || null);
-        if (data.trailerEmbedUrl) {
-          setUnreleasedTrailerUrl(data.trailerEmbedUrl);
-        } else if (data.trailerKey) {
-          setUnreleasedTrailerUrl(`https://www.youtube-nocookie.com/embed/${data.trailerKey}?autoplay=1&rel=0`);
-        } else {
-          fetch(`https://api.themoviedb.org/3/${type}/${item.id}/videos?api_key=8265bd1679663a7ea12ac168da84d2e8`)
-            .then((r) => r.json())
-            .then((vData) => {
-              const vids = vData.results || [];
-              const tVid =
-                vids.find((v: any) => v.site === 'YouTube' && v.type === 'Trailer' && v.official) ||
-                vids.find((v: any) => v.site === 'YouTube' && v.type === 'Trailer') ||
-                vids.find((v: any) => v.site === 'YouTube' && v.type === 'Teaser') ||
-                vids.find((v: any) => v.site === 'YouTube');
-              if (tVid?.key) {
-                setUnreleasedTrailerUrl(`https://www.youtube-nocookie.com/embed/${tVid.key}?autoplay=1&rel=0`);
-              }
-            })
-            .catch(() => { });
-        }
-        setMediaUnavailable(false);
-        setServerPings({});
-        setVerifiedWorkingServers([]);
-        return;
+      if (isCurrent()) {
+        setIsChoosingServer(false);
+        setIsAutoSearching(false);
+        serverSearchAbortRef.current = null;
       }
-
-      if (data && data.servers) {
-        setIsUnreleasedTitle(false);
-        const pingMap: Record<string, { latency: number; status: 'fast' | 'medium' | 'slow' | 'offline'; working: boolean }> = {};
-        const workingKeys: string[] = [];
-
-        data.servers.forEach((s: any) => {
-          pingMap[s.key] = {
-            latency: s.latency,
-            status: s.status,
-            working: s.working,
-          };
-          if (s.working) workingKeys.push(s.key);
-        });
-
-        setServerPings(pingMap);
-        setVerifiedWorkingServers(workingKeys);
-
-        const verifiedRecommendation = data.servers.find((server: any) => server.key === data.recommendedServerKey && server.working);
-        if (verifiedRecommendation) {
-          // Health checks may run during playback (for example, from Speed Test).
-          // Keep the current source once its iframe has loaded.
-          // A scan may update health indicators during playback, but playback
-          // itself changes providers only after an explicit failure.
-          if (!isPlayerStartedRef.current) selectServer(data.recommendedServerKey);
-          setAutoSelectedInfo({
-            name: data.recommendedServerName,
-            latency: data.bestLatency,
-            key: data.recommendedServerKey,
-          });
-          if (!quiet) showToast(` Auto-Playing on ${data.recommendedServerName} (${data.bestLatency}ms)`, 'success');
-        } else {
-          setAutoSelectedInfo(null);
-          const activeProbe = data.servers.find((server: any) => server.key === activeServerKeyRef.current);
-          // statusCode 0 means the backend could not reach the provider to test
-          // it; it is unknown, not proof that the user's stream has failed.
-          const activeExplicitlyFailed = activeProbe && activeProbe.statusCode > 0 && !activeProbe.working;
-          if (isPlayerStartedRef.current && isEmbedLoadingRef.current && activeExplicitlyFailed) {
-            setMediaUnavailable(true);
-            setFailedServers((prev) => new Set(prev).add(activeServerKeyRef.current));
-          }
-        }
-      }
-    } catch (err) {
-      console.error('Server auto-discovery error:', err);
-    } finally {
-      if (requestId === serverSearchGenerationRef.current) setIsAutoSearching(false);
     }
   };
 
   // Scroll to top + fast background check + fetch details when media changes
   useEffect(() => {
+    cancelServerSearch();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setCurrentSeason(initialSeason);
     setCurrentEpisode(initialEpisode);
@@ -489,7 +507,13 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setIsPlayerStarted(false);
     setIsPlayerPositionSynced(false);
     setMediaUnavailable(false);
-    setFailedServers(new Set());
+    updateFailedServers(new Set());
+    setServerPings({});
+    setVerifiedWorkingServers([]);
+    setAutoSelectedInfo(null);
+    activeServerKeyRef.current = 'vidsrcto';
+    setActiveServerKey('vidsrcto');
+    setEmbedImdbId(item.imdbId || null);
     setDetails(null);
     setIsUnreleasedTitle(false);
     setUnreleasedStatus('');
@@ -497,9 +521,11 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setUnreleasedTrailerUrl(null);
     setIsPlayingTrailer(false);
 
+    let isCurrentTitle = true;
     const type = item.mediaType || 'movie';
     resilientFetchJson(`/api/title-details?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}`)
       .then((data: TitleDetails) => {
+        if (!isCurrentTitle) return;
         setDetails(data);
         if (data.trailerEmbedUrl) {
           setUnreleasedTrailerUrl(data.trailerEmbedUrl);
@@ -515,7 +541,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 vids.find((v: any) => v.site === 'YouTube' && v.type === 'Trailer') ||
                 vids.find((v: any) => v.site === 'YouTube' && v.type === 'Teaser') ||
                 vids.find((v: any) => v.site === 'YouTube');
-              if (tVid?.key) {
+              if (isCurrentTitle && tVid?.key) {
                 setUnreleasedTrailerUrl(`https://www.youtube-nocookie.com/embed/${tVid.key}?autoplay=1&rel=0`);
               }
             })
@@ -538,6 +564,11 @@ export const WatchPage: React.FC<WatchPageProps> = ({
       .catch((err) => {
         console.error('Failed to load title details:', err);
       });
+    return () => {
+      isCurrentTitle = false;
+      serverSearchGenerationRef.current += 1;
+      serverSearchAbortRef.current?.abort();
+    };
   }, [item.id, item.mediaType, initialSeason, initialEpisode, initialTime]);
 
   // Fetch Season Details for Binge Mode / Up Next
@@ -559,14 +590,15 @@ export const WatchPage: React.FC<WatchPageProps> = ({
       if (event.source !== iframeRef.current?.contentWindow) return;
       const msg = typeof event.data === 'string' ? event.data.toLowerCase() : JSON.stringify(event.data).toLowerCase();
       const isUnavailable =
-        msg.includes('unavailable') ||
         msg.includes('media is unavailable') ||
         msg.includes("couldn't find this content") ||
         msg.includes('could not find this content') ||
         msg.includes('could not find content') ||
         msg.includes('check back another time') ||
         msg.includes('video not found') ||
-        msg.includes('not available') ||
+        msg.includes('media unavailable') ||
+        msg.includes('video unavailable') ||
+        msg.includes('video is unavailable') ||
         msg.includes('content unavailable') ||
         msg.includes('no sources') ||
         msg.includes('error 404') ||
@@ -575,12 +607,8 @@ export const WatchPage: React.FC<WatchPageProps> = ({
         msg.includes('source failed') ||
         (typeof event.data === 'object' && (event.data.type === 'error' || event.data.event === 'error'));
       if (isUnavailable) {
-        setMediaUnavailable(true);
-        setFailedServers(prev => {
-          const newSet = new Set(prev);
-          newSet.add(activeServerKey);
-          return newSet;
-        });
+        markServerFailed(activeServerKey);
+        return;
       }
 
       const progress = readPlayerPosition(event.data);
@@ -606,35 +634,29 @@ export const WatchPage: React.FC<WatchPageProps> = ({
 
   // Auto-failover logic when a server is marked as failed
   useEffect(() => {
-    if (mediaUnavailable && failedServers.has(activeServerKey)) {
-      const availableProviders = SERVER_PROVIDERS.filter(p => !failedServers.has(p.key));
+    if (!isChoosingServer && mediaUnavailable && failedServers.has(activeServerKey)) {
+      const availableProviders = SERVER_PROVIDERS.filter(p => !failedServers.has(p.key) && serverPings[p.key]?.status !== 'offline');
       if (availableProviders.length > 0) {
-        const nextVerified = verifiedWorkingServers.find(k => !failedServers.has(k));
+        const nextVerified = verifiedWorkingServers.find(k => availableProviders.some(provider => provider.key === k));
         const nextKey = nextVerified || availableProviders[0].key;
         const nextProvider = SERVER_PROVIDERS.find(p => p.key === nextKey);
 
         showToast(`⚠️ Stream failed. Auto-switching to: ${nextProvider?.name || nextKey}`, 'warning');
         selectServer(nextKey, true);
+        setAutoSelectedInfo(null);
         setMediaUnavailable(false);
       } else {
-        showToast('❌ All servers failed for this title.', 'warning');
+        showToast('No other reachable servers found. Try Auto-Find again or choose a source manually.', 'warning');
       }
     }
-  }, [failedServers, mediaUnavailable, activeServerKey, verifiedWorkingServers, showToast]);
+  }, [failedServers, mediaUnavailable, activeServerKey, verifiedWorkingServers, serverPings, isChoosingServer]);
 
   // Auto-failover if embed iframe takes too long to load (>11 seconds)
   useEffect(() => {
-    if (isEmbedLoading && isPlayerStarted) {
+    if (isEmbedLoading && isPlayerStarted && !isChoosingServer && !mediaUnavailable) {
       if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
       failoverTimeoutRef.current = setTimeout(() => {
-        if (SERVER_PROVIDERS.length - failedServers.size > 1) {
-          setFailedServers(prev => {
-            const newSet = new Set(prev);
-            newSet.add(activeServerKey);
-            return newSet;
-          });
-          setMediaUnavailable(true);
-        }
+        markServerFailed(activeServerKey);
       }, 11000);
     } else {
       if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
@@ -642,7 +664,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     return () => {
       if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
     };
-  }, [isEmbedLoading, isPlayerStarted, activeServerKey, verifiedWorkingServers]);
+  }, [isEmbedLoading, isPlayerStarted, activeServerKey, isChoosingServer, mediaUnavailable, iframeReloadKey, currentSeason, currentEpisode]);
 
   const isTv = item.mediaType === 'tv';
 
@@ -658,43 +680,41 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     }
   };
 
-  const handlePingServers = async () => {
-    await autoDiscoverWorkingServer(false, undefined, currentSeason, currentEpisode, undefined, true);
+  const handleAutoFind = () => {
+    if (mediaUnavailable && SERVER_PROVIDERS.every((provider) => failedServersRef.current.has(provider.key) || serverPings[provider.key]?.status === 'offline')) {
+      updateFailedServers(new Set());
+    }
+    setIsPlayerStarted(true);
+    fastAutoConnectWorkingServer(imdbId, false, currentSeason, currentEpisode, true, true);
   };
 
   const handleNextServer = () => {
-    const availableProviders = SERVER_PROVIDERS.filter(p => !failedServers.has(p.key));
-    if (availableProviders.length <= 1) {
+    const availableProviders = SERVER_PROVIDERS.filter(p => p.key !== activeServerKey && !failedServers.has(p.key));
+    if (availableProviders.length === 0) {
       showToast('No other servers available.', 'info');
       return;
     }
 
-    if (verifiedWorkingServers.length > 1) {
+    if (verifiedWorkingServers.length > 0) {
       const currentIdx = verifiedWorkingServers.indexOf(activeServerKey);
       let nextKey = null;
-      for (let i = 1; i < verifiedWorkingServers.length; i++) {
+      for (let i = 1; i <= verifiedWorkingServers.length; i++) {
         const candidate = verifiedWorkingServers[(currentIdx + i) % verifiedWorkingServers.length];
-        if (!failedServers.has(candidate)) {
+        if (availableProviders.some(provider => provider.key === candidate)) {
           nextKey = candidate;
           break;
         }
       }
       if (nextKey) {
         const nextProvider = SERVER_PROVIDERS.find((p) => p.key === nextKey);
-        selectServer(nextKey, true);
+        chooseManualServer(nextKey);
         showToast(`Switched to working server: ${nextProvider?.name || nextKey}`, 'info');
         return;
       }
     }
 
-    const currentIndex = SERVER_PROVIDERS.findIndex((p) => p.key === activeServerKey);
-    let nextIndex = (currentIndex + 1) % SERVER_PROVIDERS.length;
-    while (failedServers.has(SERVER_PROVIDERS[nextIndex].key) && nextIndex !== currentIndex) {
-      nextIndex = (nextIndex + 1) % SERVER_PROVIDERS.length;
-    }
-
-    const nextProvider = SERVER_PROVIDERS[nextIndex];
-    selectServer(nextProvider.key, true);
+    const nextProvider = availableProviders.find(provider => serverPings[provider.key]?.status !== 'offline') || availableProviders[0];
+    chooseManualServer(nextProvider.key);
     showToast(`Switched to server: ${nextProvider.name}`, 'info');
   };
 
@@ -812,7 +832,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
       }
       setIsPlayerStarted(true);
       setIsEmbedLoading(true);
-      fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode, true);
+      fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
     }
 
     const doc = document as any;
@@ -876,7 +896,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     type: item.mediaType,
     season: currentSeason,
     episode: currentEpisode,
-    imdbId,
+    imdbId: embedImdbId,
     // Keep the provider URL stable while local watch history advances.
     time: isResumed && embedStartTime > 0 ? embedStartTime : undefined,
   });
@@ -959,19 +979,17 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 <span>Next Server</span>
               </button>
 
-              {/* Speed Test button (hidden for now) */}
-              {false && (
-                <button
-                  type="button"
-                  className="wp-btn-ping"
-                  onClick={handlePingServers}
-                  disabled={isAutoSearching}
-                  title={`Benchmark all ${SERVER_PROVIDERS.length} servers in real-time`}
-                >
-                  {isAutoSearching ? <Loader2 size={13} className="spin-icon" /> : <Zap size={13} />}
-                  <span>Speed Test</span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="wp-btn-ping"
+                onClick={handleAutoFind}
+                disabled={isChoosingServer || isUnreleasedTitle}
+                title="Find another reachable server"
+                aria-label="Auto-find server"
+              >
+                {isAutoSearching ? <Loader2 size={13} className="spin-icon" /> : <Zap size={13} />}
+                <span>{isChoosingServer ? 'Finding…' : 'Auto-Find'}</span>
+              </button>
 
               {/* Cast to TV */}
               <button
@@ -1050,7 +1068,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                     setIsPlayerStarted(true);
                     setIsEmbedLoading(true);
                     setShowResumePrompt(false);
-                    fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode, true);
+                    fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
                     showToast(`▶ Resumed playback at ${formatPlaybackTime(savedRecord.currentTime)}`, 'success');
                   }}
                 >
@@ -1240,7 +1258,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                       }
                       setIsPlayerStarted(true);
                       setIsEmbedLoading(true);
-                      fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode, true);
+                      fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
                     }}
                     aria-label={`Play ${title}`}
                   >
@@ -1250,22 +1268,22 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 </div>
               </div>
             )}
-            {!isUnreleasedTitle && !isPlayingTrailer && isPlayerStarted && isEmbedLoading && (
+            {!isUnreleasedTitle && !isPlayingTrailer && isPlayerStarted && (isChoosingServer || isEmbedLoading) && !mediaUnavailable && (
               <div className="wp-frame-loading">
                 <Loader2 size={40} className="spin-icon" color="#2563eb" />
                 <span>
-                  {isAutoSearching
-                    ? ' Auto-Selecting Best Working Server…'
+                  {isChoosingServer
+                    ? 'Finding a reachable server…'
                     : `Connecting to ${SERVER_PROVIDERS.find((p) => p.key === activeServerKey)?.name || 'Stream Server'}…`}
                 </span>
                 {autoSelectedInfo?.key === activeServerKey && (
                   <span style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '4px' }}>
-                    Verified Live Server • {autoSelectedInfo.latency}ms Latency
+                    Server responded in {autoSelectedInfo.latency}ms
                   </span>
                 )}
               </div>
             )}
-            {!isUnreleasedTitle && !isPlayingTrailer && isPlayerStarted && <iframe
+            {!isUnreleasedTitle && !isPlayingTrailer && isPlayerStarted && !isChoosingServer && !mediaUnavailable && <iframe
               ref={iframeRef}
               key={`${activeServerKey}-${item.id}-${currentSeason}-${currentEpisode}-${adShieldEnabled}-${strictSandbox}-${iframeReloadKey}`}
               src={isPlayerStarted ? currentEmbedUrl : 'about:blank'}
@@ -1277,7 +1295,11 @@ export const WatchPage: React.FC<WatchPageProps> = ({
               // Many stream providers reject embeds with no referrer. Keep the
               // normal origin-only cross-site policy; popup protection remains separate.
               referrerPolicy="strict-origin-when-cross-origin"
-              onLoad={() => setIsEmbedLoading(false)}
+              onLoad={() => {
+                isEmbedLoadingRef.current = false;
+                setIsEmbedLoading(false);
+              }}
+              onError={() => markServerFailed(activeServerKey)}
             />}
           </div>
 
@@ -1293,28 +1315,28 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 <button
                   type="button"
                   className="wp-unavail-btn wp-unavail-btn--primary"
-                  onClick={() => { selectServer('multiembed', true); setMediaUnavailable(false); }}
+                  onClick={() => chooseManualServer('multiembed')}
                 >
                   <Sparkles size={12} /> MultiEmbed (15+ Sources)
                 </button>
                 <button
                   type="button"
                   className="wp-unavail-btn"
-                  onClick={() => { selectServer('vidsrcto', true); setMediaUnavailable(false); }}
+                  onClick={() => chooseManualServer('vidsrcto')}
                 >
                   vidsrc.mov
                 </button>
                 <button
                   type="button"
                   className="wp-unavail-btn"
-                  onClick={() => { selectServer('videasy', true); setMediaUnavailable(false); }}
+                  onClick={() => chooseManualServer('videasy')}
                 >
                   Videasy
                 </button>
                 <button
                   type="button"
                   className="wp-unavail-btn"
-                  onClick={() => { fastAutoConnectWorkingServer(imdbId, false, currentSeason, currentEpisode, true, true); setMediaUnavailable(false); }}
+                  onClick={handleAutoFind}
                 >
                   <Zap size={12} /> Auto-Find
                 </button>
@@ -1450,29 +1472,19 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                 <button
                   key={provider.key}
                   type="button"
-                  className={`wp-server-pill ${isActive ? 'active' : ''} ${isBest ? 'wp-server-pill--best' : ''} ${ping?.working === false ? 'wp-server-pill--offline' : ''}`}
+                  className={`wp-server-pill ${isActive ? 'active' : ''} ${isBest ? 'wp-server-pill--best' : ''} ${ping?.status === 'offline' ? 'wp-server-pill--offline' : ''}`}
                   onClick={() => {
-                    selectServer(provider.key, true, true);
-                    setFailedServers((previous) => {
-                      const next = new Set(previous);
-                      next.delete(provider.key);
-                      return next;
-                    });
-                    setMediaUnavailable(false);
-                    setIsPlayerStarted(true);
+                    chooseManualServer(provider.key);
                   }}
-                  title={ping?.working === false ? `${provider.name} is currently offline` : `Switch to ${provider.name}`}
+                  title={ping?.status === 'offline' ? `${provider.name} reported unavailable` : `Switch to ${provider.name}`}
                 >
                   {isBest && <Sparkles size={11} color="#f59e0b" style={{ marginRight: '4px' }} />}
                   <span>{provider.name}</span>
                   {ping && (
                     <span
-                      className={`wp-server-ping ${ping.working === false
-                          ? 'wp-server-ping--offline'
-                          : `wp-server-ping--${ping.status}`
-                        }`}
+                      className={`wp-server-ping wp-server-ping--${ping.status}`}
                     >
-                      {ping.working === false ? 'Offline' : `${ping.latency}ms`}
+                      {ping.status === 'unknown' ? 'Unknown' : ping.status === 'offline' ? 'Offline' : `${ping.latency}ms`}
                     </span>
                   )}
                 </button>
@@ -1495,7 +1507,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                         setCurrentSeason(s.seasonNumber);
                         setCurrentEpisode(1);
                         setIsEmbedLoading(true);
-                        setFailedServers(new Set());
+                        updateFailedServers(new Set());
                         if (onRecordHistory) onRecordHistory(s.seasonNumber, 1);
                         // Trigger fast auto connect for the new season/episode
                         fastAutoConnectWorkingServer(imdbId, false, s.seasonNumber, 1);
@@ -1518,7 +1530,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                       const p = Math.max(1, currentEpisode - 1);
                       setCurrentEpisode(p);
                       setIsEmbedLoading(true);
-                      setFailedServers(new Set());
+                      updateFailedServers(new Set());
                       if (onRecordHistory) onRecordHistory(currentSeason, p);
                       fastAutoConnectWorkingServer(imdbId, false, currentSeason, p);
                     }}
@@ -1534,7 +1546,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                       const n = Math.min(maxEpisodes, currentEpisode + 1);
                       setCurrentEpisode(n);
                       setIsEmbedLoading(true);
-                      setFailedServers(new Set());
+                      updateFailedServers(new Set());
                       if (onRecordHistory) onRecordHistory(currentSeason, n);
                       fastAutoConnectWorkingServer(imdbId, false, currentSeason, n);
                     }}
@@ -1625,7 +1637,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                           onClick={() => {
                             setCurrentEpisode(epNum);
                             setIsEmbedLoading(true);
-                            setFailedServers(new Set());
+                            updateFailedServers(new Set());
                             if (onRecordHistory) onRecordHistory(currentSeason, epNum);
                             fastAutoConnectWorkingServer(imdbId, false, currentSeason, epNum);
                             window.scrollTo({ top: 0, behavior: 'smooth' });

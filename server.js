@@ -5,6 +5,7 @@ import axios from 'axios';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { probeEmbed } from './server-health.js';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1261,6 +1262,7 @@ app.all(['/api/crew/delete/:id', '/api/crew/:id'], (req, res) => {
 // Live Stream Server Health Check & Auto-Finder Endpoint
 // -------------------------------------------------------------
 const serverCheckCache = new Map();
+const SERVER_CHECK_TTL = 90 * 1000;
 
 function buildServerUrlHelper(serverKey, id, type, season = 1, episode = 1, imdbId = null) {
   switch (serverKey) {
@@ -1639,6 +1641,7 @@ app.get('/api/fast-server', async (req, res) => {
   const type = req.query.type === 'tv' ? 'tv' : 'movie';
   const season = parseInt(req.query.season, 10) || 1;
   const episode = parseInt(req.query.episode, 10) || 1;
+  const excluded = new Set(String(req.query.exclude || '').split(',').filter(Boolean));
 
   if (!id) return res.status(400).json({ error: 'id is required' });
 
@@ -1661,7 +1664,7 @@ app.get('/api/fast-server', async (req, res) => {
   const fullCacheKey = `srv_check_${type}_${id}_${imdbId || ''}_s${season}_e${episode}`;
   if (req.query.refresh !== '1' && serverCheckCache.has(fullCacheKey)) {
     const cached = serverCheckCache.get(fullCacheKey);
-    if (Date.now() - cached.timestamp < 1000 * 60 * 5 && cached.data.recommendedServerKey) {
+    if (Date.now() - cached.timestamp < SERVER_CHECK_TTL && cached.data.recommendedServerKey && !excluded.has(cached.data.recommendedServerKey)) {
       return res.json({
         key: cached.data.recommendedServerKey,
         name: cached.data.recommendedServerName,
@@ -1671,50 +1674,12 @@ app.get('/api/fast-server', async (req, res) => {
     }
   }
 
-  // 2. Race the top candidate servers concurrently with a fast 1500ms timeout
-  const checks = FAST_CANDIDATE_SERVERS.map(async (server) => {
+  // Return the first responsive candidate; a response is a health signal, not a playback guarantee.
+  const checks = FAST_CANDIDATE_SERVERS.filter((server) => !excluded.has(server.key)).map(async (server) => {
     const url = buildServerUrlHelper(server.key, id, type, season, episode, imdbId);
-    const start = Date.now();
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: { 'User-Agent': DEFAULT_USER_AGENT },
-        signal: AbortSignal.timeout(2000),
-      });
-      const latency = Date.now() - start;
-      const text = await response.text();
-      const textLower = text.toLowerCase();
-
-      const isWorking = response.status >= 200 && response.status < 400 &&
-        !textLower.includes("couldn't find this content") &&
-        !textLower.includes('could not find this content') &&
-        !textLower.includes('could not find content') &&
-        !textLower.includes('check back another time') &&
-        !textLower.includes('video not found') &&
-        !textLower.includes('media is unavailable') &&
-        !textLower.includes('this media is unavailable') &&
-        !textLower.includes('not available') &&
-        !textLower.includes('content unavailable') &&
-        !textLower.includes('no sources') &&
-        !textLower.includes('sorry! there are no sources yet') &&
-        !textLower.includes('vidking player') &&
-        !textLower.includes('searching for a way to start your own movie site') &&
-        !textLower.includes('endless content video player') &&
-        !textLower.includes('404 not found');
-
-      if (isWorking) {
-        return {
-          key: server.key,
-          name: server.name,
-          latency,
-          priority: server.priority,
-          working: true,
-        };
-      }
-      throw new Error(`Status ${response.status}`);
-    } catch (e) {
-      throw new Error(`Server ${server.key} failed: ${e.message}`);
-    }
+    const result = await probeEmbed(server, url, { timeout: 3500, userAgent: DEFAULT_USER_AGENT });
+    if (!result.working) throw new Error(`Server ${server.key} could not be confirmed`);
+    return result;
   });
 
   try {
@@ -1777,56 +1742,14 @@ app.get('/api/check-servers', async (req, res) => {
   const cacheKey = `srv_check_${type}_${id}_${imdbId || ''}_s${season}_e${episode}`;
   if (req.query.refresh !== '1' && serverCheckCache.has(cacheKey)) {
     const cached = serverCheckCache.get(cacheKey);
-    if (Date.now() - cached.timestamp < 1000 * 60 * 3 && cached.data.recommendedServerKey) {
+    if (Date.now() - cached.timestamp < SERVER_CHECK_TTL && cached.data.recommendedServerKey) {
       return res.json(cached.data);
     }
   }
 
-  const testPromises = ALL_SERVERS_LIST.map(async (server) => {
+  const testPromises = ALL_SERVERS_LIST.map((server) => {
     const url = buildServerUrlHelper(server.key, id, type, season, episode, imdbId);
-    const start = Date.now();
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: { 'User-Agent': DEFAULT_USER_AGENT },
-        signal: AbortSignal.timeout(3000),
-      });
-      const latency = Date.now() - start;
-      const text = await response.text();
-      const textLower = text.toLowerCase();
-
-      const isOk = response.status >= 200 && response.status < 400 &&
-        !textLower.includes("couldn't find this content") &&
-        !textLower.includes('could not find this content') &&
-        !textLower.includes('could not find content') &&
-        !textLower.includes('check back another time') &&
-        !textLower.includes('video not found') &&
-        !textLower.includes('media is unavailable') &&
-        !textLower.includes('not available') &&
-        !textLower.includes('content unavailable') &&
-        !textLower.includes('no sources') &&
-        !textLower.includes('vidking player') &&
-        !textLower.includes('searching for a way to start your own movie site') &&
-        !textLower.includes('endless content video player') &&
-        !textLower.includes('404 not found');
-      return {
-        key: server.key,
-        name: server.name,
-        working: isOk,
-        status: isOk ? (latency < 120 ? 'fast' : latency < 380 ? 'medium' : 'slow') : 'offline',
-        latency,
-        statusCode: response.status,
-      };
-    } catch (err) {
-      return {
-        key: server.key,
-        name: server.name,
-        working: false,
-        status: 'offline',
-        latency: 9999,
-        statusCode: 0,
-      };
-    }
+    return probeEmbed(server, url, { timeout: 4000, userAgent: DEFAULT_USER_AGENT });
   });
 
   const results = await Promise.all(testPromises);

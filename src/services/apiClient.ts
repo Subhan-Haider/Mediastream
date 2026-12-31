@@ -344,29 +344,16 @@ export async function resilientFetchJson(url: string, init?: RequestInit): Promi
       };
     }
 
-    // 6. Fast Server / Check Servers fallback
+    // Server health cannot be checked without the backend.
     if (pathname.includes('/api/fast-server') || pathname.includes('/api/check-servers')) {
       return {
-        key: 'vidsrcto',
-        name: 'vidsrc.mov',
-        fastestServer: 'vidsrcto',
-        fastestName: 'vidsrc.mov',
-        latency: 320,
-        bestLatency: 320,
-        recommendedServerKey: 'vidsrcto',
-        recommendedServerName: 'vidsrc.mov',
-        servers: [
-          { key: 'vidsrcto', name: 'vidsrc.mov', latency: 320, status: 'fast', working: true },
-          { key: 'multiembed', name: 'MultiEmbed', latency: 450, status: 'fast', working: true },
-          { key: 'videasy', name: 'Videasy', latency: 510, status: 'medium', working: true },
-          { key: 'vidfast', name: 'VidFast 4K', latency: 620, status: 'medium', working: true },
-        ],
-        results: [
-          { server: 'vidsrcto', name: 'vidsrc.mov', latency: 320, status: 'online' },
-          { server: 'multiembed', name: 'MultiEmbed', latency: 450, status: 'online' },
-          { server: 'videasy', name: 'Videasy', latency: 510, status: 'online' },
-          { server: 'vidfast', name: 'VidFast 4K', latency: 620, status: 'online' },
-        ],
+        key: null,
+        name: null,
+        latency: null,
+        fallback: true,
+        recommendedServerKey: null,
+        recommendedServerName: null,
+        servers: [],
       };
     }
 

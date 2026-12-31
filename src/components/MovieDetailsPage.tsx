@@ -75,18 +75,10 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
     setDiscoveredTrailerKey(null);
 
     const type = item.mediaType || 'movie';
-    // Pre-warm working server detection in background so player connects immediately in 0ms
-    fetch(`/api/fast-server?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}`).catch(() => { });
-    fetch(`/api/check-servers?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}`).catch(() => { });
-
     resilientFetchJson(`/api/title-details?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}`)
       .then((data: TitleDetails) => {
         setDetails(data);
         setIsLoadingDetails(false);
-        if (data.imdbId) {
-          fetch(`/api/fast-server?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}&imdbId=${encodeURIComponent(data.imdbId)}`).catch(() => { });
-          fetch(`/api/check-servers?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}&imdbId=${encodeURIComponent(data.imdbId)}`).catch(() => { });
-        }
       })
       .catch((err) => {
         console.error('Failed to load title details:', err);
@@ -303,11 +295,6 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                   type="button"
                   className="wp-btn-play"
                   onClick={onWatch}
-                  onMouseEnter={() => {
-                    const type = item.mediaType || 'movie';
-                    const imdbParam = details?.imdbId ? `&imdbId=${encodeURIComponent(details.imdbId)}` : '';
-                    fetch(`/api/fast-server?id=${encodeURIComponent(item.id)}&type=${encodeURIComponent(type)}${imdbParam}`).catch(() => { });
-                  }}
                 >
                   <Play size={20} fill="currentColor" />
                   <span>Watch {isTv ? 'Show' : 'Movie'} Now</span>
