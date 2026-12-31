@@ -1,0 +1,21 @@
+# Mediastream
+
+> Mediastream is a movie and TV discovery app with title search, a saved Watchlist, playback controls, and TV browser pairing.
+
+The home page provides navigation to the Movies and TV Shows catalogs, title and cast search, and the Watchlist. Watchlist entries and resume positions are stored in the browser. Movie and TV metadata and poster artwork come from The Movie Database (TMDB). Playback availability depends on the title and the selected external provider.
+
+## Site
+
+- [Home](/): Browse featured titles, open the catalogs, or search for movies, TV shows, and people.
+- [TV pairing](/tv): Open on a TV browser to get a six-digit code. Enter it in Cast to TV on your phone or computer.
+
+## Policies
+
+- [Terms of Service](/#/terms): Acceptable use and service terms.
+- [Privacy Policy](/#/privacy): Information about data handling and browser storage.
+- [DMCA Notice](/#/dmca): Copyright takedown procedure.
+- [Non-Hosting Disclaimer](/#/disclaimer): Information about third-party media and the site's educational purpose.
+
+## Project documentation
+
+- [Mediastream README](https://raw.githubusercontent.com/Subhan-Haider/Mediastream/main/README.md): Features, screenshots, local development instructions, and project structure.
