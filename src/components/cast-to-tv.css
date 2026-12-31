@@ -1,0 +1,85 @@
+.cast-to-tv-dialog {
+  --cast-bg: #171715;
+  --cast-panel: #22211e;
+  --cast-text: #f5f1e9;
+  --cast-muted: #bfb7a8;
+  --cast-border: #433e35;
+  --cast-error: #ffb3a8;
+  width: min(96vw, 524px);
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--cast-border);
+  border-radius: 18px;
+  background: var(--cast-bg);
+  color: var(--cast-text);
+  box-shadow: 0 24px 80px #0008;
+}
+[data-theme='light'] .cast-to-tv-dialog {
+  --cast-bg: #fffdfa;
+  --cast-panel: #f7f3ed;
+  --cast-text: #242019;
+  --cast-muted: #62594c;
+  --cast-border: #ded5c8;
+  --cast-error: #952e1d;
+}
+.cast-to-tv-dialog::backdrop { background: #0a0908a8; backdrop-filter: blur(4px); }
+.cast-to-tv-content { padding: clamp(15px, 4vw, 24px); }
+.cast-to-tv-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.cast-to-tv-header h2 { margin: 0; font-size: 1.35rem; }
+.cast-to-tv-content p { margin: 5px 0 0; font-size: .875rem; line-height: 1.5; color: var(--cast-muted); }
+.cast-to-tv-close, .cast-to-tv-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  min-height: 42px;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  white-space: nowrap;
+  border: 1px solid var(--cast-border);
+  border-radius: 8px;
+  color: var(--cast-text);
+  background: var(--cast-bg);
+  cursor: pointer;
+}
+.cast-to-tv-close { width: 42px; padding: 0; }
+.cast-to-tv-pairing {
+  padding: 15px;
+  border: 1px solid var(--cast-border);
+  border-radius: 12px;
+  background: var(--cast-panel);
+}
+.cast-to-tv-pairing h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.cast-to-tv-address, .cast-to-tv-form, .cast-to-tv-status { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.cast-to-tv-pairing form { margin-top: 16px; }
+.cast-to-tv-pairing label { font-size: .8rem; font-weight: 650; }
+.cast-to-tv-form { margin-top: 5px; }
+.cast-to-tv-address input, .cast-to-tv-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px;
+  font: inherit;
+  font-size: .875rem;
+  color: var(--cast-text);
+  background: var(--cast-bg);
+  border: 1px solid var(--cast-border);
+  border-radius: 8px;
+}
+.cast-to-tv-form input { letter-spacing: .15em; font-variant-numeric: tabular-nums; }
+.cast-to-tv-primary { background: #e6c58e; border-color: #e6c58e; color: #241b0f; }
+.cast-to-tv-button:disabled { opacity: .55; cursor: default; }
+.cast-to-tv-status { justify-content: space-between; font-size: .8rem; color: var(--cast-muted); }
+.cast-to-tv-content .cast-to-tv-error { margin-top: 12px; color: var(--cast-error); }
+.cast-to-tv-mirror { margin-top: 15px; font-size: .875rem; }
+.cast-to-tv-mirror summary { cursor: pointer; font-weight: 650; }
+.cast-to-tv-mirror button { margin-top: 10px; }
+.cast-to-tv-content :focus-visible { outline: 2px solid #b78032; outline-offset: 2px; }

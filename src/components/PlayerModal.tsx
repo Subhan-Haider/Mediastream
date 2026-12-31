@@ -426,7 +426,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
           mediaId={playback.id}
           season={playback.season}
           episode={playback.episode}
-          currentEmbedUrl={currentEmbedUrl}
+          serverKey={activeServerKey}
           showToast={showToast}
         />
       </div>

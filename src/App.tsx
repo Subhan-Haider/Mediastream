@@ -197,6 +197,17 @@ export const App: React.FC = () => {
       return;
     }
 
+    if (hash === '#/tv' || hash.startsWith('#/tv?') || hash === '#tv') {
+      setIsTvRoom(true);
+      setSelectedMedia(null);
+      setIsWatchView(false);
+      setSelectedPersonId(null);
+      setLegalTab(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setIsTvRoom(false);
+
     if (!hash || (!hash.startsWith('#/watch/') && !hash.startsWith('#/movie/') && !hash.startsWith('#/tv/') && !hash.startsWith('#/person/'))) {
       if (hash === '' || hash === '#' || hash === '#/') {
         setSelectedMedia(null);
@@ -208,16 +219,6 @@ export const App: React.FC = () => {
     }
 
     setLegalTab(null);
-
-    if (hash === '#/tv' || hash.startsWith('#/tv?') || hash === '#tv') {
-      setIsTvRoom(true);
-      setSelectedMedia(null);
-      setIsWatchView(false);
-      setSelectedPersonId(null);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    setIsTvRoom(false);
 
     const shouldWatch = hash.startsWith('#/watch/');
     const [path, queryString] = hash.slice(1).split('?');

@@ -1,19 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Tv,
-  Wifi,
-  Cast,
-  Play,
-  RotateCcw,
-  Maximize2,
-  Minimize2,
-  ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  Sparkles,
-  ExternalLink,
-  Layers,
-} from 'lucide-react';
+import { Tv, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 import { SERVER_PROVIDERS, buildServerUrl } from '../constants';
 
 interface TvMediaState {
@@ -23,87 +9,73 @@ interface TvMediaState {
   season?: number;
   episode?: number;
   serverKey?: string;
+  imdbId?: string;
+  time?: number;
 }
 
 export const TvRoomPage: React.FC = () => {
   const [tvCode, setTvCode] = useState<string>('');
-  const [tvName, setTvName] = useState<string>('Smart TV');
-  const [networkIp, setNetworkIp] = useState<string>('localhost');
-  const [port, setPort] = useState<number>(3001);
+  const [pairingUnavailable, setPairingUnavailable] = useState(false);
   const [currentMedia, setCurrentMedia] = useState<TvMediaState | null>(null);
+  const [playRequest, setPlayRequest] = useState(0);
   const [activeServerKey, setActiveServerKey] = useState<string>('vidsrcto');
   const [showControls, setShowControls] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 1. Fetch Network IP
   useEffect(() => {
-    fetch('/api/network-ip')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.localIp && data.localIp !== 'localhost') {
-          setNetworkIp(data.localIp);
-        } else {
-          setNetworkIp(window.location.hostname);
-        }
-        if (data.port) setPort(data.port);
-      })
-      .catch(() => {
-        setNetworkIp(window.location.hostname);
-      });
-  }, []);
+    const abort = new AbortController();
+    let nextPoll: ReturnType<typeof setTimeout>;
+    let receiver: { code: string; receiverToken: string } | undefined;
 
-  // 2. Register TV with Server
-  useEffect(() => {
-    const savedCode = localStorage.getItem('mediastream_tv_code') || '';
-    const name = localStorage.getItem('mediastream_tv_name') || 'Smart TV';
-    setTvName(name);
-
-    fetch('/api/tv/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: savedCode, name }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.code) {
+    const poll = async () => {
+      try {
+        if (!receiver) {
+          const response = await fetch('/api/tv/register', { method: 'POST', signal: abort.signal });
+          if (!response.ok) throw new Error('TV registration failed');
+          const data = await response.json();
+          if (!data.code || !data.receiverToken) throw new Error('TV registration did not return a code');
+          receiver = { code: data.code, receiverToken: data.receiverToken };
           setTvCode(data.code);
-          localStorage.setItem('mediastream_tv_code', data.code);
         }
-      })
-      .catch((err) => {
-        console.error('TV Registration failed:', err);
-      });
+        const response = await fetch('/api/tv/poll', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(receiver),
+          signal: abort.signal,
+        });
+        if (response.status === 404) {
+          receiver = undefined;
+          setTvCode('');
+          throw new Error('TV pairing expired');
+        }
+        if (!response.ok) throw new Error('TV pairing unavailable');
+        const { command } = await response.json();
+        if (abort.signal.aborted) return;
+        setPairingUnavailable(false);
+        if (command?.type === 'PLAY') {
+          const media: TvMediaState = command.media;
+          setCurrentMedia(media);
+          setPlayRequest(previous => previous + 1);
+          setActiveServerKey(SERVER_PROVIDERS.find(server => server.key === media.serverKey)?.key || 'vidsrcto');
+          resetControlsTimeout();
+        } else if (command?.type === 'STOP') {
+          setCurrentMedia(null);
+        }
+      } catch {
+        if (!abort.signal.aborted) setPairingUnavailable(true);
+      } finally {
+        if (!abort.signal.aborted) nextPoll = setTimeout(poll, 1200);
+      }
+    };
+    void poll();
+
+    return () => {
+      abort.abort();
+      clearTimeout(nextPoll);
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    };
   }, []);
-
-  // 3. Poll for Remote Commands
-  useEffect(() => {
-    if (!tvCode) return;
-
-    const interval = setInterval(() => {
-      fetch(`/api/tv/poll?code=${tvCode}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.command && data.command.type === 'PLAY' && data.command.media) {
-            const m = data.command.media;
-            setCurrentMedia({
-              id: m.id,
-              type: m.mediaType || m.type || 'movie',
-              title: m.title || 'Movie Stream',
-              season: m.season || 1,
-              episode: m.episode || 1,
-              serverKey: m.serverKey || 'vidsrcto',
-            });
-            if (m.serverKey) setActiveServerKey(m.serverKey);
-            setShowControls(true);
-            resetControlsTimeout();
-          }
-        })
-        .catch(() => {});
-    }, 1500);
-
-    return () => clearInterval(interval);
-  }, [tvCode]);
 
   // Handle Controls Auto-hide
   const resetControlsTimeout = () => {
@@ -132,8 +104,7 @@ export const TvRoomPage: React.FC = () => {
     setCurrentMedia(null);
   };
 
-  const currentHost = networkIp !== '0.0.0.0' ? networkIp : window.location.hostname;
-  const currentPort = window.location.port ? window.location.port : port;
+  const visibleServers = SERVER_PROVIDERS.filter((server, index) => index < 10 || server.key === activeServerKey);
 
   // URL for player
   const currentStreamUrl = currentMedia
@@ -142,6 +113,8 @@ export const TvRoomPage: React.FC = () => {
         type: currentMedia.type,
         season: currentMedia.season || 1,
         episode: currentMedia.episode || 1,
+        imdbId: currentMedia.imdbId,
+        time: currentMedia.time,
       })
     : '';
 
@@ -159,7 +132,7 @@ export const TvRoomPage: React.FC = () => {
             <div className="tv-player-overlay-inner">
               <div className="tv-player-info">
                 <span className="tv-live-pill">
-                  <span className="tv-live-dot" /> LIVE TV STREAM
+                  <span className="tv-live-dot" /> TV PLAYBACK
                 </span>
                 <h2 className="tv-player-title">
                   {currentMedia.title}
@@ -198,7 +171,7 @@ export const TvRoomPage: React.FC = () => {
             <div className="tv-server-bar">
               <span className="tv-server-label">Server:</span>
               <div className="tv-server-scroll">
-                {SERVER_PROVIDERS.slice(0, 10).map((srv) => (
+                {visibleServers.map((srv) => (
                   <button
                     key={srv.key}
                     type="button"
@@ -214,6 +187,7 @@ export const TvRoomPage: React.FC = () => {
 
           {/* Fullscreen Video Stream */}
           <iframe
+            key={playRequest}
             src={currentStreamUrl}
             title={currentMedia.title}
             className="tv-fullscreen-iframe"
@@ -235,52 +209,34 @@ export const TvRoomPage: React.FC = () => {
             </div>
             <div className="tv-status-badge">
               <span className="tv-pulse-green-dot" />
-              <span>Ready for Casting</span>
+              <span>{pairingUnavailable ? 'Reconnecting' : tvCode ? 'Ready for casting' : 'Connecting'}</span>
             </div>
           </div>
 
           <div className="tv-standby-hero">
-            <h1 className="tv-hero-headline">Ready to Stream on your Big Screen</h1>
+            <h1 className="tv-hero-headline">Pair this TV</h1>
             <p className="tv-hero-sub">
-              Tap <strong>Cast to TV</strong> on your PC to beam any movie or episode directly to this screen.
+              Open <strong>Cast to TV</strong> on your phone or computer.
             </p>
 
             <div className="tv-pairing-cards-container" style={{ justifyContent: 'center' }}>
               {/* Central TV Code Card */}
-              <div className="tv-code-card" style={{ maxWidth: '420px', width: '100%' }}>
+              <div className="tv-code-card" style={{ maxWidth: '540px', width: '100%' }}>
                 <span className="tv-card-step">TV PAIRING CODE</span>
                 <span className="tv-card-instruction">
-                  Enter this 4-digit code in the Cast to TV window:
+                  Enter this six-digit code in the Cast to TV window.
                 </span>
-                <div className="tv-digit-boxes">
-                  {tvCode ? (
-                    tvCode.split('').map((digit, i) => (
-                      <span key={i} className="tv-digit-box">
-                        {digit}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="tv-digit-box">----</span>
-                  )}
+                <div className="tv-digit-boxes" role="status" aria-label={tvCode ? `TV pairing code ${tvCode.split('').join(' ')}` : 'Getting TV pairing code'}>
+                  {(tvCode || '------').split('').map((digit, index) => (
+                    <span key={index} className="tv-digit-box" aria-hidden="true">{digit}</span>
+                  ))}
                 </div>
                 <span className="tv-card-footnote">
-                  Device: <strong>{tvName}</strong>
+                  {pairingUnavailable ? 'Connection interrupted. Retrying...' : 'Keep this screen open while pairing.'}
                 </span>
               </div>
             </div>
 
-            <div className="tv-network-bar">
-              <Wifi size={16} color="#10b981" />
-              <span>
-                Wi-Fi Address: <strong>http://{currentHost}:{currentPort}</strong>
-              </span>
-            </div>
-          </div>
-
-          <div className="tv-standby-footer">
-            <span>
-              💡 <strong>Tip:</strong> Keep this screen open on your Smart TV (Samsung, LG, FireStick, Roku, Apple TV). When you click <strong>Cast to TV</strong>, it will automatically connect and play!
-            </span>
           </div>
         </div>
       )}

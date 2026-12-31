@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { probeEmbed } from './server-health.js';
+import { createTvCastingRouter } from './tv-casting.js';
 import { canAutoSelectProvider } from './src/services/providerSelection.js';
 import { getSearchCandidates, rankTitleMatches, titleMatchScore } from './src/services/titleMatching.js';
 import { fileURLToPath } from 'url';
@@ -45,108 +46,7 @@ app.get('/api/network-ip', (req, res) => {
   }
 });
 
-// -------------------------------------------------------------
-// Smart TV Remote Sync & Pairing Engine
-// -------------------------------------------------------------
-const tvSessions = new Map();
-
-// Clean up stale TV sessions
-setInterval(() => {
-  const now = Date.now();
-  for (const [code, session] of tvSessions.entries()) {
-    if (now - session.lastSeen > 5 * 60 * 1000) {
-      tvSessions.delete(code);
-    }
-  }
-}, 30000);
-
-// TV Registers or Heartbeats
-app.post('/api/tv/register', (req, res) => {
-  try {
-    let { code, name } = req.body || {};
-    if (!code || !tvSessions.has(code)) {
-      // Generate clean 4-digit numeric code
-      code = String(Math.floor(1000 + Math.random() * 9000));
-    }
-    const session = tvSessions.get(code) || {
-      code,
-      name: name || 'Living Room TV',
-      lastSeen: Date.now(),
-      currentMedia: null,
-      command: null,
-    };
-    session.lastSeen = Date.now();
-    if (name) session.name = name;
-    tvSessions.set(code, session);
-    res.json({ success: true, code, session });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to register TV' });
-  }
-});
-
-// TV Polls for Incoming Remote Play Commands
-app.get('/api/tv/poll', (req, res) => {
-  try {
-    const { code } = req.query;
-    if (!code || !tvSessions.has(code)) {
-      return res.status(404).json({ error: 'TV session not found' });
-    }
-    const session = tvSessions.get(code);
-    session.lastSeen = Date.now();
-    const cmd = session.command;
-    session.command = null; // consume command
-    res.json({
-      active: true,
-      command: cmd,
-      currentMedia: session.currentMedia,
-    });
-  } catch (err) {
-    res.status(500).json({ error: 'Poll failed' });
-  }
-});
-
-// Get List of Active TVs on Local Network
-app.get('/api/tv/active-devices', (req, res) => {
-  try {
-    const now = Date.now();
-    const devices = [];
-    for (const session of tvSessions.values()) {
-      if (now - session.lastSeen < 70000) {
-        devices.push({
-          code: session.code,
-          name: session.name,
-          currentMedia: session.currentMedia,
-        });
-      }
-    }
-    res.json({ devices });
-  } catch (err) {
-    res.json({ devices: [] });
-  }
-});
-
-// Beam / Play Media on a Target TV
-app.post('/api/tv/play', (req, res) => {
-  try {
-    const { code, media } = req.body || {};
-    let targetSession = null;
-    if (code && tvSessions.has(code)) {
-      targetSession = tvSessions.get(code);
-    } else if (tvSessions.size > 0) {
-      targetSession = Array.from(tvSessions.values())[0];
-    }
-
-    if (!targetSession) {
-      return res.status(404).json({ error: 'No active Smart TV found' });
-    }
-
-    targetSession.currentMedia = media;
-    targetSession.command = { type: 'PLAY', media, timestamp: Date.now() };
-    res.json({ success: true, message: `Sent to ${targetSession.name}`, code: targetSession.code });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to send to TV' });
-  }
-});
+app.use('/api/tv', createTvCastingRouter());
 
 // Direct shortcut /tv -> /#/tv
 app.get('/tv', (req, res) => {

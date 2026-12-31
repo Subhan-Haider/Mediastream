@@ -1617,7 +1617,9 @@ export const WatchPage: React.FC<WatchPageProps> = ({
         mediaId={item.id}
         season={currentSeason}
         episode={currentEpisode}
-        currentEmbedUrl={currentEmbedUrl}
+        serverKey={activeServerKey}
+        imdbId={embedImdbId || imdbId}
+        playbackTime={playbackTime}
         showToast={showToast}
       />
     </div>
