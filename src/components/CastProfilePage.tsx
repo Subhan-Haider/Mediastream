@@ -22,6 +22,7 @@ import {
 import { MediaCard } from './MediaCard';
 import { MediaItem } from '../types';
 import { resilientFetchJson } from '../services/apiClient';
+import '../detail-pages.css';
 
 interface ExtendedMediaItem extends MediaItem {
   creditRole?: string;
@@ -435,14 +436,14 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
   };
 
   return (
-    <div className="wp-root fade-in">
+    <div className="wp-root cast-profile-page fade-in">
       {/* Cinematic Hero */}
       <div className="wp-hero">
         <div className="wp-hero-backdrop">
           {profileImageUrl ? (
             <img
               src={profileImageUrl}
-              alt={person.name}
+              alt=""
               className="wp-hero-backdrop-img"
             />
           ) : (
@@ -478,6 +479,7 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
                 src={profileImageUrl}
                 alt={person.name}
                 className="wp-poster-img"
+                decoding="async"
               />
             ) : (
               <div className="wp-poster-fallback wp-poster-fallback--rich">
@@ -491,6 +493,7 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
           </div>
 
           <div className="wp-info-panel">
+            <div className="cast-profile-header">
             <div className="wp-type-badge">
               <Sparkles size={12} />
               <span>{person.knownForDepartment || person.known_for_department || 'Artist & Creator'}</span>
@@ -499,10 +502,12 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
             <h1 className="wp-title cast-profile-name">{person.name}</h1>
 
             <div className="wp-meta-row cast-meta-row">
-              <span className="cast-meta-pill cast-meta-pill--star">
-                <Star size={13} fill="currentColor" color="currentColor" />
-                <span>Popularity: {person.popularity ? Number(person.popularity).toFixed(1) : '7.5'}</span>
-              </span>
+              {Number(person.popularity) > 0 && (
+                <span className="cast-meta-pill cast-meta-pill--star">
+                  <Star size={13} fill="currentColor" color="currentColor" />
+                  <span>Popularity: {Number(person.popularity).toFixed(1)}</span>
+                </span>
+              )}
 
               {person.birthday && (
                 <span className="cast-meta-pill cast-meta-pill--age">
@@ -533,15 +538,16 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
 
               <span className="cast-meta-pill cast-meta-pill--titles">
                 <CheckCircle2 size={13} />
-                <span>{credits.length} Streamable Titles</span>
+                <span>{credits.length} credits</span>
               </span>
+            </div>
             </div>
 
             <div className="cast-bio-block">
-              <h4 className="cast-bio-heading">
+              <h2 className="cast-bio-heading">
                 <User size={15} />
                 <span>Biography</span>
-              </h4>
+              </h2>
               <p className="cast-bio-text">
                 {person.biography || `We don't have a full biography for ${person.name} yet, but their streamable titles are available below.`}
               </p>
@@ -694,9 +700,9 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
         <section className="wp-section cast-filmography-section">
           <div className="wp-section-header" style={{ marginBottom: '24px' }}>
             <div className="filmography-header" style={{ width: '100%' }}>
-              <h3 className="wp-section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Film size={22} color="#2563eb" /> Filmography & Credits ({credits.length})
-              </h3>
+              <h2 className="wp-section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Film size={22} /> Filmography & Credits <span className="detail-count">{credits.length}</span>
+              </h2>
 
               {/* Filter Tabs if person has both acting and crew roles */}
               {crewCount > 0 && castCount > 0 && (
@@ -713,14 +719,14 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
                     className={`filmography-filter-btn ${activeCreditTab === 'crew' ? 'active' : ''}`}
                     onClick={() => setActiveCreditTab('crew')}
                   >
-                    🎬 Directing / Crew ({crewCount})
+                    Directing / Crew ({crewCount})
                   </button>
                   <button
                     type="button"
                     className={`filmography-filter-btn ${activeCreditTab === 'cast' ? 'active' : ''}`}
                     onClick={() => setActiveCreditTab('cast')}
                   >
-                    🎭 Acting ({castCount})
+                    Acting ({castCount})
                   </button>
                 </div>
               )}
@@ -737,7 +743,7 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
                   onPlay={onSelectMedia}
                 />
                 {item.creditRole && (
-                  <div className={`profile-role-badge ${item.roleType === 'crew' ? 'badge-crew' : 'badge-cast'}`}>
+                  <div className={`profile-role-badge ${item.roleType === 'crew' ? 'badge-crew' : 'badge-cast'}`} title={item.creditRole}>
                     <span>{item.creditRole}</span>
                   </div>
                 )}
@@ -747,7 +753,6 @@ export const CastProfilePage: React.FC<CastProfilePageProps> = ({
         </section>
       )}
 
-      <div style={{ height: '80px' }} />
     </div>
   );
 };

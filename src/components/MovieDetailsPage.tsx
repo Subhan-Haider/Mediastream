@@ -9,8 +9,6 @@ import {
   Star,
   Tv,
   Film,
-  Volume2,
-  Monitor,
   ChevronLeft,
   ChevronRight,
   Info,
@@ -21,8 +19,10 @@ import {
   Loader2,
 } from 'lucide-react';
 import { MediaItem, TitleDetails } from '../types';
+import { SERVER_PROVIDERS } from '../constants';
 import { getSavedPlayback, formatPlaybackTime } from '../utils/playbackStorage';
 import { resilientFetchJson } from '../services/apiClient';
+import '../detail-pages.css';
 
 interface MovieDetailsPageProps {
   item: MediaItem;
@@ -130,9 +130,6 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
     trackRef.current.scrollBy({ left: direction === 'left' ? -480 : 480, behavior: 'smooth' });
   };
 
-  const ratingNumber = parseFloat(details?.rating || item.rating || '7.5');
-  const tomatoScore = Math.min(99, Math.max(55, Math.round(ratingNumber * 10 + (item.id.charCodeAt(0) % 7) - 3)));
-
   const backdropUrl = details?.backdrop || (details as any)?.backdropUrl || item.backdrop || item.poster || (item as any)?.posterUrl;
   const initialPoster = item.poster || (item as any)?.posterUrl || item.backdrop || (item as any)?.backdropUrl;
   const rawPoster = details?.poster || (details as any)?.posterUrl || initialPoster || details?.backdrop || (details as any)?.backdropUrl;
@@ -141,12 +138,12 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
   const overview = details?.overview || item.overview || 'Explore this title with multi-server HD streaming.';
 
   return (
-    <div className="wp-root">
+    <div className="wp-root title-detail-page">
       {/* Cinematic Hero Banner with integrated top navigation */}
       <div className="wp-hero">
         <div className="wp-hero-backdrop">
           {backdropUrl ? (
-            <img src={backdropUrl} alt={title} className="wp-hero-backdrop-img" />
+            <img src={backdropUrl} alt="" className="wp-hero-backdrop-img" fetchPriority="high" decoding="async" />
           ) : (
             <div className="wp-hero-backdrop-gradient" />
           )}
@@ -197,6 +194,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                   src={posterUrl}
                   alt={title}
                   className="wp-poster-img"
+                  decoding="async"
                   onError={() => {
                     setPosterLoadFailed(true);
                   }}
@@ -227,11 +225,11 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
 
               {/* Meta row */}
               <div className="wp-meta-row">
-                <span className="wp-meta-pill">{details?.year || item.year || '2025'}</span>
+                {(details?.year || item.year) && <span className="wp-meta-pill">{details?.year || item.year}</span>}
                 {isTv ? (
-                  <span className="wp-meta-pill">{details?.numberOfSeasons || 1} Season{(details?.numberOfSeasons || 1) > 1 ? 's' : ''}</span>
+                  details?.numberOfSeasons ? <span className="wp-meta-pill">{details.numberOfSeasons} Season{details.numberOfSeasons > 1 ? 's' : ''}</span> : null
                 ) : (
-                  <span className="wp-meta-pill">{details?.runtimeFormatted || '1h 45m'}</span>
+                  details?.runtimeFormatted && <span className="wp-meta-pill">{details.runtimeFormatted}</span>
                 )}
                 {details?.contentRating && (
                   <span className="wp-meta-pill wp-meta-pill--cert">{details.contentRating}</span>
@@ -239,12 +237,9 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                 {(details?.rating || item.rating) && (
                   <span className="wp-meta-pill wp-meta-pill--star">
                     <Star size={12} fill="#fbbf24" color="#fbbf24" />
-                    {details?.rating || item.rating}
+                    {details?.rating || item.rating} <span className="wp-rating-source">TMDB</span>
                   </span>
                 )}
-                <span className="wp-meta-pill wp-meta-pill--tomato">
-                  🍅 {tomatoScore}%
-                </span>
               </div>
 
               {/* Genres */}
@@ -365,21 +360,11 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
               )}
             </div>
 
-            {/* Tech specs strip */}
+            {/* Configured viewing options */}
             <div className="wp-specs-strip">
               <div className="wp-spec">
-                <Monitor size={13} />
-                <span>1080p / 4K UHD</span>
-              </div>
-              <div className="wp-spec-divider" />
-              <div className="wp-spec">
-                <Volume2 size={13} />
-                <span>Dolby 5.1 / Stereo</span>
-              </div>
-              <div className="wp-spec-divider" />
-              <div className="wp-spec">
                 <Info size={13} />
-                <span>14 Stream Servers Available</span>
+                <span>{SERVER_PROVIDERS.length} server options</span>
               </div>
             </div>
           </div>
@@ -400,7 +385,7 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
         <section className="wp-section">
           <div className="wp-section-header">
             <div className="wp-section-title-tabs">
-              <h3 className="wp-section-title">Cast & Crew</h3>
+              <h2 className="wp-section-title">Cast & Crew</h2>
               <div className="wp-cast-crew-switch">
                 <button
                   type="button"
@@ -419,10 +404,10 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
               </div>
             </div>
             <div className="wp-section-arrows">
-              <button type="button" className="wp-arrow-btn" onClick={() => scrollTrack(castTrackRef, 'left')}>
+              <button type="button" className="wp-arrow-btn" aria-label="Previous cast members" onClick={() => scrollTrack(castTrackRef, 'left')}>
                 <ChevronLeft size={17} />
               </button>
-              <button type="button" className="wp-arrow-btn" onClick={() => scrollTrack(castTrackRef, 'right')}>
+              <button type="button" className="wp-arrow-btn" aria-label="Next cast members" onClick={() => scrollTrack(castTrackRef, 'right')}>
                 <ChevronRight size={17} />
               </button>
             </div>
@@ -433,11 +418,11 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
               (details?.cast || []).map((member) => {
                 const hasPhoto = member.profilePath && !failedCastIds.has(member.id);
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={`cast-${member.id}`}
                     className="wp-cast-card"
                     onClick={() => onSelectPerson && onSelectPerson(member.id)}
-                    style={{ cursor: 'pointer' }}
                     title={`Click to view profile & social media for ${member.name}`}
                   >
                     <div className="wp-cast-photo-wrap">
@@ -460,20 +445,20 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                         <span> Socials</span>
                       </div>
                     </div>
-                    <h5 className="wp-cast-name" title={member.name}>{member.name}</h5>
-                    <p className="wp-cast-role" title={member.character}>{member.character}</p>
-                  </div>
+                    <span className="wp-cast-name" title={member.name}>{member.name}</span>
+                    <span className="wp-cast-role" title={member.character}>{member.character}</span>
+                  </button>
                 );
               })
             ) : (
               (details?.crew || []).map((member, idx) => {
                 const hasPhoto = member.profilePath && !failedCrewIds.has(member.id);
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={`crew-${member.id}-${idx}`}
                     className="wp-cast-card wp-crew-card"
                     onClick={() => onSelectPerson && onSelectPerson(member.id)}
-                    style={{ cursor: 'pointer' }}
                     title={`Click to view profile & social media for ${member.name}`}
                   >
                     <div className="wp-cast-photo-wrap">
@@ -496,9 +481,9 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                         <span> Socials</span>
                       </div>
                     </div>
-                    <h5 className="wp-cast-name" title={member.name}>{member.name}</h5>
+                    <span className="wp-cast-name" title={member.name}>{member.name}</span>
                     <span className="wp-crew-job-tag" title={member.job}>{member.job}</span>
-                  </div>
+                  </button>
                 );
               })
             )}
@@ -510,12 +495,12 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
       {details?.similar && details.similar.length > 0 && (
         <section className="wp-section wp-section--similar">
           <div className="wp-section-header">
-            <h3 className="wp-section-title">More Like This</h3>
+            <h2 className="wp-section-title">More Like This</h2>
             <div className="wp-section-arrows">
-              <button type="button" className="wp-arrow-btn" onClick={() => scrollTrack(similarTrackRef, 'left')}>
+              <button type="button" className="wp-arrow-btn" aria-label="Previous similar titles" onClick={() => scrollTrack(similarTrackRef, 'left')}>
                 <ChevronLeft size={17} />
               </button>
-              <button type="button" className="wp-arrow-btn" onClick={() => scrollTrack(similarTrackRef, 'right')}>
+              <button type="button" className="wp-arrow-btn" aria-label="Next similar titles" onClick={() => scrollTrack(similarTrackRef, 'right')}>
                 <ChevronRight size={17} />
               </button>
             </div>
@@ -524,7 +509,8 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
             {details.similar.map((simItem) => {
               const simPoster = !failedSimilarIds.has(simItem.id) ? (simItem.poster || simItem.backdrop) : null;
               return (
-                <div
+                <button
+                  type="button"
                   key={simItem.id}
                   className="wp-similar-card"
                   onClick={() => onSelectMedia(simItem)}
@@ -554,9 +540,9 @@ export const MovieDetailsPage: React.FC<MovieDetailsPageProps> = ({
                       </span>
                     )}
                   </div>
-                  <h5 className="wp-similar-title">{simItem.title}</h5>
-                  <span className="wp-similar-year">{simItem.year || '2025'}</span>
-                </div>
+                  <span className="wp-similar-title">{simItem.title}</span>
+                  <span className="wp-similar-year">{simItem.year}</span>
+                </button>
               );
             })}
           </div>
