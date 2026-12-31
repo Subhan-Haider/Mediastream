@@ -280,3 +280,9 @@
   font-size: 13px;
 }
 .watch-source-error svg { flex-shrink: 0; }
+
+.watch-resume-position {
+  margin: 8px 4px 2px;
+  color: var(--room-muted);
+  font-size: 13px;
+}

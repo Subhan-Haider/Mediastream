@@ -356,14 +356,23 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   }, [adShieldEnabled]);
 
   // Pick a candidate before mounting the iframe, then finish the remaining checks in the background.
-  const fastAutoConnectWorkingServer = async (targetImdbId?: string | null, quiet = false, targetSeason = currentSeason, targetEpisode = currentEpisode, forceRefresh = false, forceSelect = false) => {
+  const fastAutoConnectWorkingServer = async ({
+    quiet = false,
+    targetSeason = currentSeason,
+    targetEpisode = currentEpisode,
+    findDifferentServer = false,
+    resumeTime = 0,
+  } = {}) => {
     serverSearchAbortRef.current?.abort();
     const controller = new AbortController();
     serverSearchAbortRef.current = controller;
     const requestId = ++serverSearchGenerationRef.current;
     const isCurrent = () => requestId === serverSearchGenerationRef.current && !controller.signal.aborted;
     const excluded = new Set(failedServersRef.current);
-    if (forceSelect && isPlayerStartedRef.current) excluded.add(activeServerKeyRef.current);
+    for (const provider of SERVER_PROVIDERS) {
+      if (!canAutoSelectProvider(provider.key, resumeTime)) excluded.add(provider.key);
+    }
+    if (findDifferentServer && isPlayerStartedRef.current) excluded.add(activeServerKeyRef.current);
     setIsChoosingServer(true);
     setIsAutoSearching(true);
     setAutoSelectedInfo(null);
@@ -379,10 +388,9 @@ export const WatchPage: React.FC<WatchPageProps> = ({
       season: String(targetSeason),
       episode: String(targetEpisode),
     });
-    const effectiveImdbId = targetImdbId !== undefined ? targetImdbId : imdbId;
-    setEmbedImdbId(effectiveImdbId || null);
-    if (effectiveImdbId) params.set('imdbId', effectiveImdbId);
-    if (forceRefresh) params.set('refresh', '1');
+    setEmbedImdbId(imdbId);
+    if (imdbId) params.set('imdbId', imdbId);
+    if (findDifferentServer) params.set('refresh', '1');
     if (excluded.size > 0) params.set('exclude', [...excluded].join(','));
 
     const readReport = async (endpoint: string, timeout: number) => {
@@ -622,6 +630,8 @@ export const WatchPage: React.FC<WatchPageProps> = ({
           ? progress.duration
           : details?.runtime ? details.runtime * 60 : (item.mediaType === 'movie' ? 7200 : 2700);
         const position = Math.min(progress.time, duration);
+        // Some players report a fresh playhead before applying the requested seek.
+        if (!isPlayerPositionSynced && isResumed && position < embedStartTime - 5) return;
         setPlaybackTime(position);
         setIsPlayerPositionSynced(true);
         if (position > 5 && Date.now() - lastPositionSaveAtRef.current >= 4000) {
@@ -635,12 +645,12 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [activeServerKey, currentSeason, currentEpisode, details?.runtime, item.id, item.mediaType, onRecordHistory]);
+  }, [activeServerKey, currentSeason, currentEpisode, details?.runtime, embedStartTime, isPlayerPositionSynced, isResumed, item.id, item.mediaType, onRecordHistory]);
 
   // Auto-failover logic when a server is marked as failed
   useEffect(() => {
     if (!isChoosingServer && mediaUnavailable && failedServers.has(activeServerKey)) {
-      const availableProviders = SERVER_PROVIDERS.filter(p => canAutoSelectProvider(p.key) && !failedServers.has(p.key) && serverPings[p.key]?.status !== 'offline');
+      const availableProviders = SERVER_PROVIDERS.filter(p => canAutoSelectProvider(p.key, playbackTime) && !failedServers.has(p.key) && serverPings[p.key]?.status !== 'offline');
       if (availableProviders.length > 0) {
         const nextVerified = verifiedWorkingServers.find(k => availableProviders.some(provider => provider.key === k));
         const nextKey = nextVerified || availableProviders[0].key;
@@ -679,19 +689,23 @@ export const WatchPage: React.FC<WatchPageProps> = ({
   };
 
   const handleAutoFind = () => {
-    if (mediaUnavailable && SERVER_PROVIDERS.every((provider) => !canAutoSelectProvider(provider.key) || failedServersRef.current.has(provider.key) || serverPings[provider.key]?.status === 'offline')) {
+    if (SERVER_PROVIDERS.every((provider) => !canAutoSelectProvider(provider.key, playbackTime) || failedServersRef.current.has(provider.key) || serverPings[provider.key]?.status === 'offline')) {
       updateFailedServers(new Set());
     }
     keepPositionForServerSwitch();
     setIsPlayerStarted(true);
-    fastAutoConnectWorkingServer(imdbId, false, currentSeason, currentEpisode, true, true);
+    fastAutoConnectWorkingServer({ findDifferentServer: true, resumeTime: playbackTime });
   };
 
   const handleNextServer = () => {
-    const availableProviders = SERVER_PROVIDERS.filter(p => canAutoSelectProvider(p.key) && p.key !== activeServerKey && !failedServers.has(p.key));
+    const availableProviders = SERVER_PROVIDERS.filter(p => canAutoSelectProvider(p.key, playbackTime) && p.key !== activeServerKey && !failedServers.has(p.key));
     if (availableProviders.length === 0) {
-      showToast('No other servers available.', 'info');
+      showToast('No other servers available. Run Auto-Find to check again.', 'info');
       return;
+    }
+
+    if (isPlayerStarted && isResumed && !isPlayerPositionSynced) {
+      updateFailedServers(new Set(failedServersRef.current).add(activeServerKey));
     }
 
     if (verifiedWorkingServers.length > 0) {
@@ -707,7 +721,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
       if (nextKey) {
         const nextProvider = SERVER_PROVIDERS.find((p) => p.key === nextKey);
         chooseManualServer(nextKey);
-        showToast(`Switched to working server: ${nextProvider?.name || nextKey}`, 'info');
+        showToast(`Trying ${nextProvider?.name || nextKey}`, 'info');
         return;
       }
     }
@@ -831,7 +845,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setIsResumed(position > 5);
     setIsPlayerStarted(true);
     setIsEmbedLoading(true);
-    fastAutoConnectWorkingServer(imdbId, true, currentSeason, currentEpisode);
+    fastAutoConnectWorkingServer({ quiet: true, resumeTime: position });
   };
 
   const chooseEpisode = (season: number, episode: number) => {
@@ -845,7 +859,7 @@ export const WatchPage: React.FC<WatchPageProps> = ({
     setIsPlayerPositionSynced(false);
     updateFailedServers(new Set());
     onRecordHistory?.(season, episode, position, saved?.duration);
-    fastAutoConnectWorkingServer(imdbId, false, season, episode);
+    fastAutoConnectWorkingServer({ targetSeason: season, targetEpisode: episode, resumeTime: position });
   };
 
   const closeMoreTools = () => {
@@ -1185,10 +1199,16 @@ export const WatchPage: React.FC<WatchPageProps> = ({
                   {isChoosingServer ? 'Finding…' : 'Auto-Find'}
                 </button>
                 <button type="button" className="watch-room-button" onClick={handleNextServer} disabled={isChoosingServer}>
-                  <SkipForward size={16} /> Next server
+                  <SkipForward size={16} /> {isPlayerStarted && isResumed && !isPlayerPositionSynced ? 'Try another server' : 'Next server'}
                 </button>
               </div>
             </div>
+          )}
+
+          {!isUnreleasedTitle && !mediaUnavailable && isPlayerStarted && isResumed && !isPlayerPositionSynced && !isChoosingServer && (
+            <p className="watch-resume-position">
+              Saved at <strong>{formatPlaybackTime(playbackTime)}</strong>. If playback starts at the beginning, seek to this time in the player.
+            </p>
           )}
 
           {!isUnreleasedTitle && showPlaybackControls && (

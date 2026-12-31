@@ -1,1 +1,1 @@
-export function canAutoSelectProvider(key: string): boolean;
+export function canAutoSelectProvider(key: string, resumeTime?: number): boolean;
